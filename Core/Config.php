@@ -19,6 +19,7 @@ class Config
 
         // The locked TOML parser predates PHP 8.4's explicit nullable type requirement.
         // Ignore only that upstream compatibility notice, not parsing errors.
+        $previousHandler = null;
         $previousHandler = set_error_handler(function ($severity, $message, $file, $line) use (&$previousHandler)
         {
             if ($severity === E_DEPRECATED &&

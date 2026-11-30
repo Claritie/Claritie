@@ -7,6 +7,7 @@ use App\Core\EventInterface\iGet;
 
 class Index implements iGet
 {
+    #[\Override]
     public function get(): void
     {
         echo Bootstrap::$twig->render('example.html.twig', ['name' => 'Claritie']);
