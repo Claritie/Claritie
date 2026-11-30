@@ -110,11 +110,13 @@ if (in_array('--self-test', $argv, true))
         if ($actual !== $expected)
         {
             fwrite(STDERR, "Style self-test expected $expected, got $actual.\n");
+            // Fail the checker itself so CI cannot accept an unreliable style gate.
             exit(1);
         }
     }
 
     echo "5 style self-tests passed.\n";
+    // Report self-test success only after every fixture matches its expectation.
     exit(0);
 }
 
@@ -140,6 +142,7 @@ foreach (['Core', 'Configurations', 'Events', 'Middleware', 'Models', 'UseCases'
     }
 }
 
+// Keep the diagnostic order stable across filesystems and runs.
 sort($paths);
 // Track the total number of violations across all files.
 $count = 0;

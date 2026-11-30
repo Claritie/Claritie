@@ -24,6 +24,31 @@ curl -i -X POST http://127.0.0.1:8000/Example/Index
 
 The development server is not a production server. Configure Apache/Nginx/FastCGI to suit the actual environment; no tested server-specific deployment config is bundled.
 
+## Illustrative Nginx routing
+
+Adapt this fragment to your actual PHP-FPM socket, document root, TLS and host configuration. It is an example, not a tested deployment artifact.
+
+```nginx
+root /srv/claritie/public;
+index index.php;
+
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+
+location = /index.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}
+
+location ~ \.php$ {
+    return 404;
+}
+```
+
+The exact-match PHP location executes only the front controller. The general PHP location rejects direct execution of other PHP files. Review static-file rules carefully if the application adds public assets; a server-served file does not run through event middleware.
+
 ## Existing protections
 
 - Path validation and identifier-only event lookup before constructing candidate file paths.

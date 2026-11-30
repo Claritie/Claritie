@@ -39,6 +39,8 @@ flowchart LR
 | [PHP conventions](docs/PHP-STYLE.md) | Mandatory formatting and development rules |
 | [Review history](docs/REVIEW.md) | Original findings and implementation decisions |
 | [Maintenance](docs/MAINTENANCE.md) | Boundaries, troubleshooting and remaining work |
+| [Application recipes](docs/RECIPES.md) | Step-by-step examples for common development tasks |
+| [Source documentation audit](docs/SOURCE-DOCUMENTATION.md) | Scope, review procedure and verification evidence |
 
 ## Development checks
 

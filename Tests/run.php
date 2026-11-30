@@ -142,11 +142,17 @@ try
     {
         copyTree($root.'/'.$directory, $sandbox.'/'.$directory);
     }
+    // Include the root controller delegated to by the public entry point.
     copy($root.'/index.php', $sandbox.'/index.php');
+    // Install test-only events, middleware and templates into the isolated tree.
     copyTree(__DIR__.'/Fixtures', $sandbox);
+    // Include the real example event for the dependency-enabled HTTP smoke test.
     copyTree($root.'/Events/Example', $sandbox.'/Events/Example');
+    // Create isolated configuration storage for the TOML test inputs.
     mkdir($sandbox.'/Configurations');
+    // Seed a known valid TOML file without modifying the checkout.
     copy($root.'/Configurations/example.toml', $sandbox.'/Configurations/example.toml');
+    // Copy the real greeting template for the end-to-end rendering test.
     copy($root.'/Views/example.html.twig', $sandbox.'/Views/example.html.twig');
 
     // Bridge to installed third-party libraries only for the full suite.
@@ -156,13 +162,17 @@ try
         $loader = require $vendor;
         // Disable the checkout App namespace so the sandbox loader resolves application classes.
         $loader->setPsr4('App\\', []);
+        // Reproduce the configured vendor location for the sandbox HTTP controller.
         mkdir($sandbox.'/Packages');
         // Generate a sandbox Composer bridge for the separate HTTP test process.
         file_put_contents($sandbox.'/Packages/autoload.php', '<?php $loader = require '.var_export($vendor, true).'; $loader->setPsr4("App\\\\", [dirname(__DIR__)]); return $loader;');
     }
 
+    // Register the sandbox fallback loader before running the in-process cases.
     require $sandbox.'/Core/Autoloader.php';
+    // Run isolated component tests before composing the full HTTP lifecycle.
     require __DIR__.'/Unit.php';
+    // Exercise dispatcher composition and the actual HTTP boundary.
     require __DIR__.'/Integration.php';
 }
 // Always remove temporary files after the suite, even on setup failure.

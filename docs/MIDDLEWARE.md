@@ -12,7 +12,7 @@ Create a PHP class in Middleware/PreProcessing or Middleware/PostProcessing. Mir
 public function handle(array $request, callable $next): mixed
 ```
 
-The request is an array containing method, uri and parameters during normal dispatch. Pipeline also accepts generic array-key/mixed requests for direct use. A continuation accepts an array and returns mixed. No response object is imposed.
+The request is an array containing method, uri and parameters during normal dispatch. Pipeline also accepts generic array-key/mixed requests for direct use. A continuation accepts an array and returns mixed. No response object is imposed. The initial parameter list contains decoded strings. A pre middleware may add arbitrary request metadata or replace parameters, but changing method or uri does not re-resolve the event or selected method. Route selection has already happened. Use the actual request fields for the appropriate application checks, and validate the shape of rewritten values before continuing.
 
 Example hypothetical pre handler in Middleware/PreProcessing/Trace.php:
 
@@ -62,4 +62,4 @@ Pipeline wraps each stage in reverse discovery order so invocation follows disco
 
 ## Constraints
 
-Middleware must implement the interface and be constructible without arguments. Keep authorization checks in application middleware or events, validate input before trusting it, and do not assume all route errors pass through middleware. Existing implementations must declare a compatible mixed return type.
+Every PHP file discovered inside a middleware directory is treated as a candidate; keep unrelated helper classes elsewhere. Middleware must implement the interface and be constructible without arguments. Keep authorization checks in application middleware or events, validate input before trusting it, and do not assume all route errors pass through middleware. Existing implementations must declare a compatible mixed return type.

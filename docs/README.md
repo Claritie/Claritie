@@ -10,7 +10,9 @@ Claritie routes an HTTP method and URL path to an event class. The framework int
 | --- | --- |
 | Run a local application | [Getting started](GETTING-STARTED.md), [Routing](ROUTING.md) |
 | Write new functionality | [Architecture](ARCHITECTURE.md), [Routing](ROUTING.md), [Middleware](MIDDLEWARE.md), [Configuration and views](CONFIGURATION-AND-VIEWS.md) |
+| Build a concrete application feature | [Application recipes](RECIPES.md) |
 | Understand implementation internals | [Architecture](ARCHITECTURE.md), [API reference](API.md) |
+| Review source annotation coverage | [Source documentation audit](SOURCE-DOCUMENTATION.md) |
 | Contribute safely | [PHP style](PHP-STYLE.md), [Testing](TESTING.md), [Maintenance](MAINTENANCE.md) |
 | Deploy an application | [Deployment and security](DEPLOYMENT.md), [Maintenance](MAINTENANCE.md) |
 
