@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Core;
 
 use App\Core\EventInterface\iHandle;
@@ -18,6 +19,7 @@ class Dispatcher
 
         if ($parts === null)
         {
+
             return self::error(400, 'Invalid route.');
         }
 
@@ -25,6 +27,7 @@ class Dispatcher
 
         if ($route === null)
         {
+
             return self::error(404, 'Not found.');
         }
 
@@ -32,6 +35,7 @@ class Dispatcher
 
         if (!class_exists($fqcn) || !(new ReflectionClass($fqcn))->isInstantiable())
         {
+
             return self::error(500, 'Internal server error.');
         }
 
@@ -42,7 +46,7 @@ class Dispatcher
         {
             $allowed = array_filter(self::METHODS, fn ($verb) => self::findMethod($fqcn, $verb) !== null);
 
-            if (!headers_sent()) header('Allow: ' . implode(', ', $allowed));
+            if (!headers_sent()) header('Allow: '.implode(', ', $allowed));
 
             return self::error(405, 'Method not allowed.');
         }
@@ -64,6 +68,7 @@ class Dispatcher
             if ($count < $reflection->getNumberOfRequiredParameters() ||
                 (!$reflection->isVariadic() && $count > $reflection->getNumberOfParameters()))
             {
+
                 return self::error(400, 'Invalid route parameters.');
             }
 
@@ -75,20 +80,36 @@ class Dispatcher
 
     private static function parseRoute($uri): ?array
     {
-        if (!is_string($uri) || !str_starts_with($uri, '/') || str_starts_with($uri, '//')) return null;
+        if (!is_string($uri) || !str_starts_with($uri, '/') || str_starts_with($uri, '//'))
+        {
+
+            return null;
+        }
 
         $parts = explode('/', trim($uri, '/'));
 
-        if (count($parts) < 2) return null;
+        if (count($parts) < 2)
+        {
+
+            return null;
+        }
 
         foreach ($parts as &$part)
         {
-            if (preg_match('/%(?![0-9a-fA-F]{2})/', $part)) return null;
+            if (preg_match('/%(?![0-9a-fA-F]{2})/', $part))
+            {
+
+                return null;
+            }
 
             $part = rawurldecode($part);
 
             if ($part === '' || $part === '.' || $part === '..' || str_contains($part, '/') ||
-                str_contains($part, '\\') || preg_match('/[\x00-\x1f\x7f]/', $part)) return null;
+                str_contains($part, '\\') || preg_match('/[\x00-\x1f\x7f]/', $part))
+            {
+
+                return null;
+            }
         }
         unset($part);
 
@@ -104,12 +125,12 @@ class Dispatcher
             if (array_filter($route, fn ($part) => !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $part))) continue;
 
             $eventClassName = ucfirst(array_pop($route));
-            $eventPath      = 'Events/' . implode('/', $route);
-            $fullPath       = __DIR__ . "/../$eventPath/$eventClassName.php";
+            $eventPath      = 'Events/'.implode('/', $route);
+            $fullPath       = __DIR__."/../$eventPath/$eventClassName.php";
 
             if (!is_file($fullPath)) continue;
 
-            $fqcn = 'App\\' . str_replace('/', '\\', $eventPath) . '\\' . $eventClassName;
+            $fqcn = 'App\\'.str_replace('/', '\\', $eventPath).'\\'.$eventClassName;
 
             require_once $fullPath;
 
@@ -121,20 +142,40 @@ class Dispatcher
 
     private static function findMethod(string $class, string $method): ?string
     {
-        if (!in_array($method, self::METHODS, true)) return null;
+        if (!in_array($method, self::METHODS, true))
+        {
+
+            return null;
+        }
 
         $candidate = strtolower($method);
 
-        if (self::isEventMethod($class, $candidate)) return $candidate;
-        if ($method === 'HEAD' && self::isEventMethod($class, 'get')) return 'get';
-        if (is_subclass_of($class, iHandle::class) && self::isEventMethod($class, 'handle')) return 'handle';
+        if (self::isEventMethod($class, $candidate))
+        {
+
+            return $candidate;
+        }
+        if ($method === 'HEAD' && self::isEventMethod($class, 'get'))
+        {
+
+            return 'get';
+        }
+        if (is_subclass_of($class, iHandle::class) && self::isEventMethod($class, 'handle'))
+        {
+
+            return 'handle';
+        }
 
         return null;
     }
 
     private static function isEventMethod(string $class, string $method): bool
     {
-        if (!method_exists($class, $method)) return false;
+        if (!method_exists($class, $method))
+        {
+
+            return false;
+        }
 
         $reflection = new ReflectionMethod($class, $method);
 

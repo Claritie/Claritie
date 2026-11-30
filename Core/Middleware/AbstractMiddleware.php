@@ -6,14 +6,19 @@ trait AbstractMiddleware
 {
     private function scanDirectory(string $directory, string $namespace, array $middlewareList = []): array
     {
-        $directoryToScan = __DIR__ . '/../..' . $directory;
+        $directoryToScan = __DIR__.'/../..'.$directory;
 
-        if (!is_dir($directoryToScan)) return $middlewareList;
+        if (!is_dir($directoryToScan))
+        {
+
+            return $middlewareList;
+        }
 
         $scanDirectoryList = scandir($directoryToScan, SCANDIR_SORT_DESCENDING);
 
         if ($scanDirectoryList === false)
         {
+
             throw new \RuntimeException('Unable to scan middleware directory.');
         }
 
@@ -21,17 +26,17 @@ trait AbstractMiddleware
         {
             if (static::isDotNotationFile($file)) continue;
 
-            $path = $directoryToScan . '/' . $file;
+            $path = $directoryToScan.'/'.$file;
 
             if (is_link($path)) continue;
 
             if (is_dir($path))
             {
-                $middlewareList = $this->scanDirectory($directory . '/' . $file, $namespace . $file . '\\', $middlewareList);
+                $middlewareList = $this->scanDirectory($directory.'/'.$file, $namespace.$file.'\\', $middlewareList);
             }
             elseif (is_file($path) && static::isPhpFile($file))
             {
-                $middlewareList[] = $namespace . substr($file, 0, -4);
+                $middlewareList[] = $namespace.substr($file, 0, -4);
             }
         }
 
@@ -40,11 +45,13 @@ trait AbstractMiddleware
 
     private static function isDotNotationFile(string $filename): bool
     {
+
         return (substr($filename, 0, 1) === '.');
     }
 
     private static function isPhpFile(string $filename): bool
     {
+
         return (substr($filename, -4) === '.php');
     }
 }

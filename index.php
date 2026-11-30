@@ -10,10 +10,11 @@ ob_start();
 
 try
 {
-    $autoload = __DIR__ . '/Packages/autoload.php';
+    $autoload = __DIR__.'/Packages/autoload.php';
 
     if (!is_file($autoload))
     {
+
         throw new RuntimeException('Composer dependencies are missing.');
     }
 
@@ -21,6 +22,7 @@ try
 
     if (session_status() === PHP_SESSION_NONE && !session_start())
     {
+
         throw new RuntimeException('Unable to start session.');
     }
 

@@ -13,6 +13,7 @@ class Config
     {
         if (!is_string($path) || !is_file($path) || !is_readable($path))
         {
+
             throw new InvalidArgumentException('Configuration file is not readable.');
         }
 
@@ -25,6 +26,7 @@ class Config
                 str_starts_with($message, 'Yosymfony\\Toml\\Parser::') &&
                 str_contains($message, 'Implicitly marking parameter'))
             {
+
                 return true;
             }
 
@@ -45,6 +47,7 @@ class Config
 
     public static function get($key, $default = null)
     {
+
         return self::$config[$key] ?? $default;
     }
 }

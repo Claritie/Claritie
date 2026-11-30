@@ -8,6 +8,7 @@ trait PostMiddleware
 
     public function postMiddleware(): array
     {
+
         return $this->scanDirectory('/Middleware/PostProcessing', 'App\Middleware\PostProcessing\\');
     }
 }
