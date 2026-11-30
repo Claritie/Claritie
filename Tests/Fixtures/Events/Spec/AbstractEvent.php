@@ -2,10 +2,10 @@
 
 namespace App\Events\Spec;
 
-// Provide an intentionally non-instantiable event to verify the dispatcher's 500 path.
+// Deliberately abstract event; dispatch must reject it without trying to instantiate it.
 abstract class AbstractEvent
 {
-    // Declare an otherwise valid GET method so only abstractness prevents dispatch.
+    /** Provide a nominal GET method while leaving the enclosing class uninstantiable. */
     public function get(): void
     {
     }

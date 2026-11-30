@@ -2,80 +2,81 @@
 
 namespace App\Core\Middleware;
 
-// Share filesystem discovery between the pre- and post-processing stages.
+/** Shared filesystem discovery helpers for both middleware stages. */
 trait AbstractMiddleware
 {
-    // Scan a middleware directory recursively, preserving deterministic descending filename order.
     /**
+     * Recursively discover middleware class names in descending directory-entry order.
+     *
      * @param list<string> $middlewareList
      * @return list<string>
      */
     private function scanDirectory(string $directory, string $namespace, array $middlewareList = []): array
     {
-        // Anchor discovery to the project root rather than the working directory.
+        // Anchor the requested middleware directory to the project root.
         $directoryToScan = __DIR__.'/../..'.$directory;
 
-        // Missing middleware directories are valid empty stages.
+        // Missing optional middleware directories mean there are no additional handlers.
         if (!is_dir($directoryToScan))
         {
-            // Keep the supplied accumulator unchanged when the directory does not exist.
+            // Preserve any classes already accumulated by recursive discovery.
 
             return $middlewareList;
         }
 
-        // Read entries in descending order so middleware execution order is deterministic.
+        // Enumerate directory entries in descending order for deterministic execution.
         $scanDirectoryList = scandir($directoryToScan, SCANDIR_SORT_DESCENDING);
 
-        // Distinguish a failed scan from an empty directory.
+        // Distinguish a failed directory read from a legitimately empty directory.
         if ($scanDirectoryList === false)
         {
-            // Fail explicitly rather than silently skipping potentially important middleware.
+            // Surface a discovery failure instead of silently omitting middleware.
 
             throw new \RuntimeException('Unable to scan middleware directory.');
         }
 
-        // Process every discovered entry, carrying the accumulated class list forward.
+        // Process every candidate entry in the chosen discovery order.
         foreach ($scanDirectoryList as $file)
         {
-            // Skip dot entries and hidden files, including the parent directory.
+            // Skip dot entries and hidden files or directories.
             if (self::isDotNotationFile($file)) continue;
 
-            // Resolve this entry's full path for filesystem type checks.
+            // Construct the absolute path for filesystem type checks.
             $path = $directoryToScan.'/'.$file;
 
-            // Avoid recursive symlink traversal outside the expected tree.
+            // Avoid following symlinks outside the intended tree or into recursive cycles.
             if (is_link($path)) continue;
 
-            // Descend into real subdirectories and extend the corresponding namespace.
+            // Recurse into real subdirectories before continuing the current scan.
             if (is_dir($path))
             {
-                // Merge recursive discovery into the same ordered accumulator.
+                // Carry accumulated classes into the nested namespace and directory.
                 $middlewareList = $this->scanDirectory($directory.'/'.$file, $namespace.$file.'\\', $middlewareList);
             }
-            // Only register regular files with the lowercase PHP suffix.
+            // Accept only regular PHP files as potential middleware classes.
             elseif (is_file($path) && self::isPhpFile($file))
             {
-                // Build the middleware class name from the namespace and filename without its extension.
+                // Strip the extension and append the expected namespaced class name.
                 $middlewareList[] = $namespace.substr($file, 0, -4);
             }
         }
-        // Return the complete ordered list for the pipeline to resolve.
+        // Return the accumulated class names in deterministic discovery order.
 
         return $middlewareList;
     }
 
-    // Detect hidden entries and dot-directory navigation.
+    /** Identify hidden or special dot-prefixed directory entries. */
     private static function isDotNotationFile(string $filename): bool
     {
-        // Treat a leading dot as an exclusion regardless of the rest of the filename.
+        // Recognize dot-prefixed entries, including the special directory entries.
 
         return (substr($filename, 0, 1) === '.');
     }
 
-    // Recognize the expected lowercase PHP file extension.
+    /** Check whether a filename has the expected lowercase PHP extension. */
     private static function isPhpFile(string $filename): bool
     {
-        // Accept exactly the suffix used by the application's autoload convention.
+        // Accept the case-sensitive PHP suffix required by the loader convention.
 
         return (substr($filename, -4) === '.php');
     }

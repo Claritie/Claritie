@@ -5,30 +5,36 @@ namespace App\Core;
 use Twig\Loader\FilesystemLoader;
 use Twig\Environment;
 
-// Expose the shared Twig setup as an application-facing service.
-/** @api */
+/**
+ * Own the shared view renderer and its initialization options.
+ *
+ * @api
+ */
 class Bootstrap
 {
-    // Store the initialized Twig environment for event handlers to render views.
+    // Store the initialized Twig environment for event handlers to share.
     public static Environment $twig;
-    // Keep the view root relative to Core so deployment location is irrelevant.
+    // Resolve templates relative to Core rather than the process working directory.
     private const string VIEW_DIRECTORY = '/../Views';
 
-    // Initialize Twig with caller-supplied options while retaining safe defaults.
-    /** @param array<string, mixed> $options */
+    /**
+     * Initialize or replace the shared Twig environment with caller-supplied options.
+     *
+     * @param array<string, mixed> $options
+     */
     public static function init(array $options = []): void
     {
-        // Resolve templates exclusively through the configured Views directory.
+        // Use the project Views directory as the filesystem template root.
         $twigLoader = new FilesystemLoader(__DIR__.self::VIEW_DIRECTORY);
-        // Use array union so explicit caller options take precedence over defaults.
+        // Combine caller options with defaults; caller keys take precedence.
         $twigOptionSet = $options + [
-            // Disable compiled-template caching until the application supplies a writable cache location.
+            // Disable compiled-template caching by default for a portable setup.
             'cache' => false,
-            // Escape HTML substitutions by default to reduce accidental markup injection.
+            // Escape HTML by default to protect rendered untrusted values.
             'autoescape' => 'html',
         ];
 
-        // Publish the environment only after its loader and options are ready.
+        // Publish the configured environment only after construction succeeds.
         self::$twig = new Environment($twigLoader, $twigOptionSet);
     }
 }

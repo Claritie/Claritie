@@ -4,34 +4,36 @@ namespace App\Middleware\PreProcessing;
 
 use App\Core\Middleware\MiddlewareInterface;
 
-// Provide the first pre-processing fixture in descending discovery order.
+// First pre-processing fixture demonstrating ordering, short-circuiting and argument rewriting.
 class ZFirst implements MiddlewareInterface
 {
-    // Exercise normal continuation, request rewriting and early rejection.
+    /** Mark entry, optionally stop or rewrite dispatch, then record the unwind of the continuation. */
     #[\Override]
     public function handle(array $request, callable $next): mixed
     {
-        // Record that this middleware is the first stage entered.
+        // Record that the outer pre-processing layer ran first.
         $GLOBALS['claritieTrace'][] = 'pre first';
 
-        // Recognize the test-only stop parameter and short-circuit before the event.
+        // Use a known fixture argument to simulate middleware denying a request.
         if ($request['parameters'] === ['stop'])
         {
+            // Return a forbidden status to distinguish the short circuit from normal dispatch.
             http_response_code(403);
+            // Emit a deterministic blocked response body.
             echo 'blocked';
-            // Return a distinct result without calling any subsequent middleware.
+            // Stop before the nested middleware, event and post-processing stages.
 
             return 'blocked';
         }
 
-        // Recognize the rewrite scenario and substitute the route parameter before dispatch.
+        // Replace positional arguments to prove the dispatcher consumes the modified request.
         if ($request['parameters'] === ['rewrite']) $request['parameters'] = ['rewritten'];
 
-        // Call the downstream chain and capture its returned value.
+        // Capture the continuation's result before recording the unwind marker.
         $response = $next($request);
-        // Record unwinding of the pre middleware after downstream execution completes.
+        // Record the outer middleware's completion after downstream execution.
         $GLOBALS['claritieTrace'][] = 'pre first return';
-        // Propagate the downstream value unchanged to the original caller.
+        // Preserve the downstream result.
 
         return $response;
     }

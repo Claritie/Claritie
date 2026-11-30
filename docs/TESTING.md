@@ -1,76 +1,60 @@
 # Testing and quality
 
+[Documentation home](README.md)
+
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| composer test | Run the complete 23-case unit/integration suite |
-| php Tests/run.php --core-only | Run 20 cases without Composer dependencies |
-| composer style | Run five style checker self-tests and scan first-party PHP |
+| composer install | Install locked application dependencies into Packages |
+| composer test | Run all unit and integration cases |
+| php Tests/run.php --core-only | Run 20 offline core tests; skip three dependency-enabled cases |
+| composer style | Run five style checker self-tests then scan first-party PHP |
 | composer phpstan | PHPStan max (level 10 in 2.x), PHP 8.3 target |
 | composer psalm | Psalm error level 1, PHP 8.3 target |
-| composer analyse | Run both analyzers sequentially |
-| composer audit --locked | Check locked dependencies against known advisories |
+| composer analyse | Run both analyzers |
 
-Install Composer dependencies before the full suite. PHPStan 2.x and Psalm 6.x are standalone tools on PATH, not Composer runtime dependencies.
+Install PHPStan 2.x and Psalm 6.x on PATH for local analysis. CI provisions the tools and executes both. Static analysis covers production code; tests, development tools and deliberately malformed fixtures are checked for syntax/style and exercised separately. No baseline is used. Formatting requirements not enforced by the token checker require human review.
 
-## Harness
+## Test harness
 
-Tests/run.php enables all PHP diagnostics and converts enabled ones to exceptions. It creates a randomly named temporary sandbox, copies only needed framework and fixture files, redirects App autoloading to the sandbox, loads Unit.php and Integration.php, cleans up in finally and reports each result. A failed assertion produces a nonzero process exit.
+Tests/run.php defines same (strict comparison), throws (expected exception type), test (record outcome), copyTree and removeTree (isolated setup/cleanup). It copies Core, the public/root entrypoints, fixtures and example assets into a random owner-only temporary directory. The full suite bridges the real Composer dependency loader while redirecting App resolution to the sandbox. Tests never write to the checkout. The runner reports each result and exits nonzero on any failure.
 
-| Helper | Responsibility |
+Integration.php defines dispatch, capturing status/body/result/trace, and withHttpServer, launching a loopback PHP server with a bounded readiness poll and HTTP stream client. It terminates the child and removes the sandbox in finally.
+
+## Inventory
+
+| Unit scenario | Purpose |
 | --- | --- |
-| copyTree | Recursively populate the sandbox |
-| removeTree | Recursively clean the sandbox without following links |
-| same | Strict equality assertion |
-| throws | Assert expected exception class; rethrow unexpected exceptions |
-| test | Execute a named callback, capture success or failure |
-| dispatch | Capture dispatcher status, body, result and middleware trace |
-| withHttpServer | Start loopback PHP server, provide request callback, terminate process |
+| Autoloader | Valid framework symbols, invalid and foreign names |
+| Interfaces | Visibility, void return and variadic contract |
+| Recursive scanning | Ordering, working directory independence, hidden/non-PHP entries |
+| Missing directory | Preserve accumulator |
+| Pipeline rewriting | Request modifications and result propagation |
+| No middleware | Direct terminal execution |
+| Invalid class | Reject incompatible middleware |
+| Config defaults | Fallback and unreadable paths |
+| Real TOML | Reload, zero values and failed-parse state preservation |
+| Real Twig | Escaping, default cache and strict options |
 
-The full suite uses actual Twig and TOML, plus a Composer autoload bridge for the HTTP child process. The offline suite explicitly omits dependency-dependent tests; it still checks HTTP startup failure behavior.
+| Integration scenario | Purpose |
+| --- | --- |
+| GET | Method normalization, HEAD fallback and trace order |
+| POST | Decoding and positional values |
+| Nested events | Longest prefix, optional arguments and parent fallback |
+| Arity | Too few or many arguments produce 400 |
+| Generic handler | Verb-specific precedence and allowed fallback |
+| Forbidden methods | Exclude private/static/magic/helper methods |
+| Malformed routes | Reject traversal, separators, empty segments and bad escapes |
+| Repeated missing routes | Consistent 404 and later successful status reset |
+| Invalid classes | Missing/abstract class produces 500 |
+| Pre middleware | Short circuit and rewritten arguments |
+| Event exceptions | Propagate to controller boundary |
+| HTTP startup failure | Missing dependencies and HEAD behavior |
+| Real HTTP | Twig, sessions, query strings, method errors, public root and sanitized failures |
 
-## Case inventory
-
-Unit cases:
-- Autoload resolution and invalid class names.
-- Event interface signatures.
-- Recursive, ordered and cwd-independent middleware discovery.
-- Missing middleware directory and preserved accumulator.
-- Pipeline parameter rewriting, ordering and returned result.
-- Empty middleware stages.
-- Invalid middleware class.
-- Configuration defaults and invalid paths.
-- Real TOML parsing, reloads and atomic failure handling (full only).
-- Real Twig rendering, escaping and option precedence (full only).
-
-Integration cases:
-- GET routing, HEAD fallback and middleware order.
-- POST decoding and variadic arguments.
-- Nested event matching, defaults and shorter-prefix fallback.
-- Argument-count validation.
-- Generic fallback and explicit method precedence.
-- Rejection of non-HTTP, private, static and magic methods.
-- Malformed paths and traversal prevention.
-- Repeated missing routes and successful recovery.
-- Missing/non-instantiable event declarations.
-- Middleware short-circuit and parameter rewriting.
-- Event exception propagation.
-- Real HTTP missing-dependency sanitization.
-- Real HTTP Twig, query path, session, HEAD, error headers and protected-root behavior (full only).
-
-Fixtures deliberately include malformed classes, abstract events and inaccessible methods. These are negative test scenarios, not production bugs. Never put fixtures under the production Events directory.
-
-## Style checker
-
-Tools/style.php defines styleViolations(string $source): array, returning line-numbered diagnostics. It detects BOM, CR line endings, missing/extra final newline, trailing whitespace, indentation tabs, incorrect return/throw spacing and whitespace around concatenation. It tokenizes source to avoid treating strings or comments as operators. It does not enforce every guideline in PHP-STYLE.md.
+Full suite: 23 cases. Offline: 20. The five style self-tests cover valid source, invalid spacing, literal/comment safety, excess blank lines and whitespace. No measured branch/line coverage percentage is claimed.
 
 ## CI
 
-GitHub Actions runs on push and pull request. The runtime matrix covers PHP 8.3/8.4/8.5, installing locked dependencies, syntax-linting every first-party PHP file, running style and all tests. The static-analysis job runs PHPStan and Psalm on PHP 8.3. Production source is analyzed; tests, fixtures and tools are checked by lint/style and execution rather than strict analyzer scope.
-
-PHPStan max and Psalm level 1 are configured without a baseline. Psalm's unused-code scanning is disabled because public extension points can be invoked externally. Analyzer informational/autofix suggestions are distinct from blocking errors. No measured line or branch coverage is claimed.
-
-## Adding tests
-
-Use a named callback in Unit.php or Integration.php. Use strict comparisons and isolated fixtures. Test success, invalid input, boundary values and failure paths. Restore modified process state and temporary files in finally. Run full suite and style checks before opening a PR; inspect each CI job before merging.
+GitHub Actions runs on push and pull request. PHP 8.3/8.4/8.5 jobs install dependencies, lint PHP, run style checks and execute all tests. The static-analysis job runs PHPStan and Psalm on PHP 8.3; Psalm also runs when PHPStan fails unless cancelled. Review failed logs and correct the underlying issue rather than weakening gates.

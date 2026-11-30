@@ -5,38 +5,40 @@ namespace App\Events\Spec;
 use App\Core\EventInterface\iGet;
 use App\Core\EventInterface\iPost;
 
-// Exercise valid GET/POST handlers alongside methods that must never be exposed.
+// Exercise verb contracts, trace order, argument decoding and inaccessible methods.
 class Probe implements iGet, iPost
 {
-    // Implement a GET event that records its position in middleware execution order.
+    /** Record event execution and emit a deterministic GET response. */
     #[\Override]
     public function get(): void
     {
-        // Append the event marker so the test can assert the exact pre/event/post sequence.
+        // Record event execution in the shared fixture trace.
         $GLOBALS['claritieTrace'][] = 'event';
+        // Emit a stable response for GET and HEAD-fallback checks.
         echo 'GET';
     }
 
-    // Implement variadic POST and serialize the arguments so their decoding and order are observable.
+    /** Serialize every decoded positional argument as JSON. */
     #[\Override]
     public function post(mixed ...$parameters): void
     {
+        // Expose exact decoded values, including literal plus signs and empty argument lists.
         echo json_encode($parameters, JSON_THROW_ON_ERROR);
     }
 
-    // Provide a private method that must not be callable through DELETE.
+    /** Private method intentionally rejected by dispatcher visibility checks. */
     private function delete(): void
     {
         echo 'private';
     }
 
-    // Provide a public helper that must not become a route because it is not an allowed HTTP verb.
+    /** Public non-HTTP helper intentionally rejected by the method allowlist. */
     public function helper(): void
     {
         echo 'helper';
     }
 
-    // Provide a static method that must not be callable through PUT.
+    /** Static method intentionally rejected by the instance-method check. */
     public static function put(): void
     {
         echo 'static';

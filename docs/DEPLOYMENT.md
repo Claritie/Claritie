@@ -1,19 +1,32 @@
 # Deployment and security
 
-## Production checklist
+[Documentation home](README.md)
 
-- Install a supported PHP runtime with Composer-required extensions.
-- Run composer install --no-dev --prefer-dist --no-interaction from the checked-out release.
-- Set the document root to the repository's public directory, never the repository root.
-- Forward dynamic routes to public/index.php and preserve the original request URI and method.
-- Restrict write permissions to application-owned writable areas, session storage and any explicitly configured Twig cache.
-- Configure TLS, secure session cookies, error logs, request limits and access controls at your application/web-server boundary.
-- Keep secrets out of source, TOML examples, template directories and HTTP responses.
-- Run composer audit --locked, style, tests and analysis in the build environment; test the deployed example and application routes.
+## Deployment checklist
 
-### Example Nginx routing
+1. Provision PHP 8.3+ and Composer 2, install required extensions.
+2. Install locked dependencies and run tests in a build environment.
+3. Set the web server document root to public, never the repository root.
+4. Route application requests to public/index.php, preserving REQUEST_URI and REQUEST_METHOD.
+5. Ensure session storage is writable; configure appropriate secure cookie options, TLS and application secrets outside public.
+6. If enabling Twig cache, use a writable directory outside public.
+7. Verify logs are captured privately and display_errors remains disabled.
+8. Smoke-test GET, HEAD, malformed paths, unknown events, unsupported methods and application authorization.
 
-Illustrative fragment only; adapt the root, PHP-FPM socket and HTTPS setup to the actual deployment.
+Example local smoke checks:
+
+```sh
+curl -i http://127.0.0.1:8000/Example/Index
+curl -I http://127.0.0.1:8000/Example/Index
+curl -i http://127.0.0.1:8000/NoSuch/Event
+curl -i -X POST http://127.0.0.1:8000/Example/Index
+```
+
+The development server is not a production server. Configure Apache/Nginx/FastCGI to suit the actual environment; no tested server-specific deployment config is bundled.
+
+## Illustrative Nginx routing
+
+Adapt this fragment to your actual PHP-FPM socket, document root, TLS and host configuration. It is an example, not a tested deployment artifact.
 
 ```nginx
 root /srv/claritie/public;
@@ -34,18 +47,19 @@ location ~ \.php$ {
 }
 ```
 
-Do not expose Packages, Core, Configurations, Tests, Tools, Views, Models, UseCases, or the Git repository. The public directory currently contains only the controller. Ensure static-file handling cannot bypass application authorization if you add files.
+The exact-match PHP location executes only the front controller. The general PHP location rejects direct execution of other PHP files. Review static-file rules carefully if the application adds public assets; a server-served file does not run through event middleware.
 
-## Runtime guarantees and limits
+## Existing protections
 
-The controller buffers output, disables displayed errors, logs exceptions and emits a generic 500. It attempts to remove stale Location and Content-Length headers if headers are still writable. Application code should not prematurely flush buffers or send sensitive information. HEAD bodies are discarded at the controller.
+- Path validation and identifier-only event lookup before constructing candidate file paths.
+- Restricted HTTP method names and public instance method checks.
+- No middleware symlink traversal.
+- HTML autoescaping by default.
+- Sanitized HTTP error bodies and private server-side logging.
+- Partial buffered output discarded on exceptions; HEAD bodies suppressed.
 
-Dispatcher validates URL path shape, encoding and separators, whitelists HTTP methods and restricts invocation to public instance methods. The generic handler requires iHandle. These protections are not authentication or authorization. All publicly eligible verb methods in reachable event classes should be treated as exposed endpoints.
+## Application responsibilities and limitations
 
-Claritie does not provide CSRF protection, rate limiting, authentication, authorization, CORS policy, request schema validation, database access, dependency injection or session-hardening policy. Implement those according to the application threat model. Middleware only runs after a valid route/method resolution; use server-level controls for requests that must be filtered even before routing.
+Claritie does not implement authentication, authorization, CSRF, CORS, rate limiting, database access, input schema validation, request-size limits, or secure session policy automatically. Add these before exposing sensitive application operations. Keep trusted code trees read-only to the web process; filesystem-based event discovery is not a sandbox for untrusted PHP or writable application code. Middleware is not invoked for invalid/unmatched routes or unsupported methods. Avoid exposing public PHP methods for unintended HTTP verbs.
 
-Use the default Twig HTML autoescaping, validate dynamic data and avoid exposing internal diagnostic details. Review event and middleware source directories as trusted deployment artifacts.
-
-## Operational checks
-
-Confirm the example returns 200, HEAD is bodyless, invalid routes return 400, missing routes 404, disallowed verbs 405 and startup exceptions are sanitized. Check that internal files are not accessible. Inspect server logs for unexpected errors. A green CI matrix does not prove a specific production environment is correctly configured.
+Headers already sent cannot always be replaced; avoid forcing early output flushes. Existing errors are intentionally generic; use logs for diagnostics. Audit locked dependencies with composer audit --locked and review composer validate warnings. An actual production deployment and a dependency security qualification are not verified by the test suite.

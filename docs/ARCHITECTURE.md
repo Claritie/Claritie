@@ -1,53 +1,59 @@
 # Architecture
 
-## Design
-
-Claritie is a filesystem-convention framework, not an MVC controller registry. An event class handles an HTTP method; the core dispatcher resolves it at runtime. There is no built-in database, service container or explicit route table.
+[Documentation home](README.md)
 
 ## Directory map
 
 | Path | Responsibility |
 | --- | --- |
-| `public/index.php` | Public entry point delegating to the root controller |
-| `index.php` | Error boundary, session setup, Twig bootstrap, request extraction and output buffering |
-| `Core/Autoloader.php` | Fallback App namespace autoloader, used by isolated tests |
-| `Core/Bootstrap.php` | Shared Twig environment |
-| `Core/Config.php` | Explicit TOML configuration loading and lookup |
-| `Core/Dispatcher.php` | Path validation, class and method resolution, event invocation |
-| `Core/EventInterface/` | Optional GET, POST and generic event contracts |
-| `Core/Middleware/` | Discovery traits, interface and continuation pipeline |
-| `Events/` | Application HTTP handlers; includes Example/Index |
-| `Middleware/PreProcessing/` | Middleware before the event |
-| `Middleware/PostProcessing/` | Middleware after the event returns |
-| `Models/` | Application-owned domain or persistence code |
-| `UseCases/` | Application-owned orchestration and business operations |
-| `Configurations/` | TOML files loaded explicitly by the application |
-| `Views/` | Twig templates |
-| `Tests/` | Isolated test runner, component and integration cases, fixtures |
-| `Tools/style.php` | Token-based style validator and self-tests |
-| `Packages/` | Generated Composer dependencies (not application source) |
-| `docs/` | Technical guides and coding conventions |
-| `.github/workflows/tests.yml` | CI matrix and static-analysis job |
-| `composer.json`, `composer.lock` | Requirements, autoloading, scripts and locked versions |
-| `phpstan.neon`, `psalm.xml` | Strict production analysis configuration |
+| public/index.php | Public-facing entry point delegating to the root controller |
+| index.php | Session, bootstrap, request extraction, dispatch, buffering and error boundary |
+| Core/Autoloader.php | App-only fallback loader used by isolated tests |
+| Core/Bootstrap.php | Shared Twig environment |
+| Core/Config.php | Explicit TOML loader and top-level lookup |
+| Core/Dispatcher.php | Path validation, event resolution and HTTP dispatch |
+| Core/EventInterface | GET, POST and generic fallback contracts |
+| Core/Middleware | Discovery traits, interface and continuation pipeline |
+| Events | Application event classes; Example/Index is the bundled example |
+| Middleware/PreProcessing | Application pre handlers |
+| Middleware/PostProcessing | Application post handlers |
+| Configurations | Application TOML files |
+| Views | Twig templates |
+| Models, UseCases | Empty application-owned extension roots |
+| Packages | Generated Composer dependencies; never edit or expose |
+| Tests | Test harness, unit/integration suites and fixtures |
+| Tools | Token-based style validation |
+| docs | Technical documentation |
+| phpstan.neon, psalm.xml | Strict semantic analysis configuration |
+| .github/workflows/tests.yml | CI test and analysis jobs |
 
 ## Request lifecycle
 
-1. The public entry point loads the root controller. The controller disables displayed errors and records the existing output-buffer depth.
-2. Composer dependencies are loaded, a session is started if needed and Twig is initialized.
-3. The method is normalized to a string and the query string is removed from the request URI.
-4. Dispatcher resets status to 200, validates and decodes the path, finds the longest matching event file and validates its class.
-5. It selects a permitted public instance handler. A failed route or method ends dispatch before middleware.
-6. It creates a request array and runs pre middleware. The final pre continuation validates rewritten parameters and method arity, constructs the event, and invokes it through reflection.
-7. On normal event return, post middleware receives the resulting request and a continuation yielding the event result. Outer pre middleware can then resume.
-8. The controller flushes output for ordinary methods and discards buffered output for HEAD. Exceptions reaching the controller are logged, buffered output is discarded and a generic 500 is emitted (no HEAD body).
+```mermaid
+flowchart TD
+    A[public/index.php] --> B[index.php]
+    B --> C[Composer, session, Twig]
+    C --> D[Extract path and method]
+    D --> E[Validate and resolve route]
+    E --> F[Validate event and method]
+    F --> G[Pre middleware]
+    G --> H[Validate rewritten arguments]
+    H --> I[Construct and invoke event]
+    I --> J[Post middleware]
+    J --> K[Unwind pre middleware]
+    K --> L[Flush body or discard for HEAD]
+    E --> M[400 or 404]
+    F --> N[405 or 500]
+    G --> O[Short circuit]
+    B -. Throwable boundary .-> P[Discard partial body, log, 500]
+```
 
-## Output vs result
+The dispatcher resets status to 200 at entry. Errors before pipeline creation do not execute middleware. Invalid argument collections or counts are rejected inside the event continuation. Returning without calling the next pre handler bypasses all downstream work. An exception bypasses post processing and propagates to the front controller. The controller discards its own buffers on failure and emits a generic error body (except HEAD).
 
-PHP output and response headers are the HTTP response mechanism. The dispatcher and pipeline additionally return a PHP value for composition. Returning a string from an event does not automatically echo that string. A post middleware cannot automatically replace already-echoed output merely by returning a different result.
+## Contracts and state
 
-## Autoloading and dependency boundaries
+The framework uses a shared static Twig environment and static configuration table. These are independent: initializing Twig does not load configuration. Configuration replacement is explicit and happens only after successful parsing and array validation.
 
-Composer maps `App\\` to the project root and loads third-party packages. The standalone fallback loader validates PHP identifier segments and resolves matching first-party files. It does not load vendor namespaces. The regular entry point uses Composer, while tests can use the fallback without dependencies.
+The event return value is distinct from output. Middleware can preserve or transform that result, but the root controller ignores it and sends emitted output instead. An application must explicitly emit the desired HTTP body.
 
-The project has no default configuration loading, dependency injection, global request object, response abstraction or persistent worker reset lifecycle. Application services should be kept separate from transport events. See [deployment](DEPLOYMENT.md) for operational boundaries.
+Production loading is Composer PSR-4 (App maps to the root). The standalone fallback loader validates namespace segments and is used by the isolated test runner. Filesystem paths are anchored to source directories to avoid working-directory dependence.

@@ -4,16 +4,16 @@ namespace App\Middleware\PreProcessing\AGroup;
 
 use App\Core\Middleware\MiddlewareInterface;
 
-// Provide a nested pre-processing fixture to verify recursive discovery.
+// Nested middleware fixture proving recursive discovery and ordering.
 class Inner implements MiddlewareInterface
 {
-    // Record entry into the nested middleware and continue the chain.
+    /** Record the nested pre-processing stage and delegate to the next layer. */
     #[\Override]
     public function handle(array $request, callable $next): mixed
     {
-        // Append a distinct nested-pre marker for deterministic order assertions.
+        // Append the nested trace marker before invoking the next handler.
         $GLOBALS['claritieTrace'][] = 'pre nested';
-        // Forward the request unchanged and propagate the downstream result.
+        // Preserve the downstream result.
 
         return $next($request);
     }

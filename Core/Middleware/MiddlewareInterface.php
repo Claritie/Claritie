@@ -2,11 +2,12 @@
 
 namespace App\Core\Middleware;
 
-// Define the continuation-based contract shared by all discovered middleware.
+/** Contract shared by all middleware invoked through the continuation pipeline. */
 interface MiddlewareInterface
 {
-    // Receive the request and a continuation; call it to continue or return a value to short-circuit.
     /**
+     * Process the request, optionally invoke the continuation, and return the resulting value.
+     *
      * @param array<array-key, mixed> $request
      * @param callable(array<array-key, mixed>): mixed $next
      */

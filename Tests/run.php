@@ -1,70 +1,69 @@
 <?php
 
-// Enable every PHP diagnostic so regressions cannot pass unnoticed.
+// Expose all diagnostics so tests detect runtime compatibility problems.
 error_reporting(E_ALL);
-// Convert enabled PHP diagnostics to exceptions so the test harness can record failures.
+// Convert enabled PHP diagnostics to exceptions so failures are recorded by the harness.
 set_error_handler(function ($severity, $message, $file, $line)
 {
-    // Respect intentionally suppressed diagnostics, such as the server readiness probe.
+    // Honor the current error-reporting mask, including deliberately suppressed readiness probes.
     if (!(error_reporting() & $severity))
     {
-        // Leave suppressed diagnostics to PHP's normal handling.
+        // Leave disabled diagnostics to PHP's normal handling.
 
         return false;
     }
-    // Fail the current operation with its original diagnostic location.
+    // Fail the current test with the original diagnostic location.
 
     throw new ErrorException($message, 0, $severity, $file, $line);
 });
 
-// Resolve the source repository independently of the shell working directory.
+// Resolve the source checkout independently of the current working directory.
 $root = dirname(__DIR__);
-// Allow an explicitly requested offline subset without Twig or TOML dependencies.
+// Allow explicitly requested offline testing without third-party dependencies.
 $coreOnly = in_array('--core-only', $argv, true);
-// Locate the actual Composer autoloader in the custom package directory.
+// Locate the project's configured Composer autoloader.
 $vendor = $root.'/Packages/autoload.php';
 
-// Fail a full run early if its required dependencies are absent.
+// Require real dependencies for the full suite rather than silently skipping integration coverage.
 if (!$coreOnly && !is_file($vendor))
 {
     fwrite(STDERR, "Composer dependencies are missing. Run composer install, or use --core-only for offline core tests.\n");
-    // Use a nonzero process status so CI cannot mistake missing dependencies for success.
     exit(1);
 }
 
-// Choose a unique temporary directory to isolate fixture files across runs.
+// Use a random isolated temporary tree so tests never mutate the checkout.
 $sandbox = sys_get_temp_dir().'/claritie-tests-'.bin2hex(random_bytes(8));
-// Restrict access to the temporary copy to its owner.
+// Create the sandbox with owner-only permissions.
 mkdir($sandbox, 0700);
 
-// Recursively copy framework and fixture files into an isolated test directory.
+/** Recursively copy a source tree to a disposable test destination. */
 function copyTree(string $source, string $target): void
 {
-    // Create the target hierarchy only when it does not already exist.
+    // Create destination directories only when they are missing.
     if (!is_dir($target)) mkdir($target, 0700, true);
 
-    // Visit each real source entry without copying dot navigation entries.
+    // Copy every non-dot entry while retaining relative paths.
     foreach (new FilesystemIterator($source, FilesystemIterator::SKIP_DOTS) as $entry)
     {
-        // Preserve the relative filename in the destination tree.
+        // Construct the corresponding target path for this entry.
         $path = $target.'/'.$entry->getFilename();
 
-        // Recurse into directories; regular files are copied directly.
+        // Recurse into directories; copy individual files without changing contents.
         if ($entry->isDir()) copyTree($entry->getPathname(), $path);
-        // Copy leaf files into the sandbox rather than changing the originals.
+        // Preserve fixture file contents verbatim.
         else copy($entry->getPathname(), $path);
     }
 }
 
-// Recursively remove sandbox contents without following symlinks.
+/** Recursively delete a disposable tree without following symbolic links. */
 function removeTree(string $path): void
 {
-    // Visit each child before removing its containing directory.
+    // Remove each child before deleting its parent directory.
     foreach (new FilesystemIterator($path, FilesystemIterator::SKIP_DOTS) as $entry)
     {
-        // Recurse only into real directories, never a linked target.
+        // Recurse only into real directories, never follow symlinks during cleanup.
         if ($entry->isDir() && !$entry->isLink()) removeTree($entry->getPathname());
-        // Delete files or symlinks themselves.
+        // Remove files and symlinks themselves.
         else unlink($entry->getPathname());
     }
 
@@ -72,135 +71,134 @@ function removeTree(string $path): void
     rmdir($path);
 }
 
-// Assert strict equality of both type and value and report a useful mismatch.
+/** Assert strict equality and report the expected and actual values. */
 function same($expected, $actual): void
 {
-    // Use strict comparison to catch incorrect types as well as values.
+    // Use strict equality so type differences and ordering differences fail tests.
     if ($expected !== $actual)
     {
-        // Show both values in the failed test's diagnostic.
+        // Include both values in the assertion failure for diagnosis.
 
         throw new RuntimeException('Expected '.var_export($expected, true).', got '.var_export($actual, true));
     }
 }
 
-// Assert that a callable raises the expected exception type.
+/** Assert that a callable throws an exception matching the requested class. */
 function throws(string $class, callable $callback): void
 {
-    // Invoke the operation that is expected to fail.
+    // Invoke the operation expected to fail.
     try
     {
         $callback();
     }
-    // Inspect any exception or PHP error thrown by the operation.
+    // Inspect any exception or PHP error from the operation.
     catch (Throwable $exception)
     {
-        // Accept the expected exception type, including subclasses.
+        // Accept only the requested exception type or a subtype.
         if ($exception instanceof $class)
         {
-            // Finish successfully once the expected exception is observed.
+            // Mark the expected exception as a successful assertion.
 
             return;
         }
-        // Preserve an unexpected exception instead of masking its cause.
+        // Preserve unexpected exception details instead of masking the failure.
 
         throw $exception;
     }
-    // Fail if the operation completed without raising an exception.
+    // Fail when the callback completes without the expected exception.
 
     throw new RuntimeException('Expected exception: '.$class);
 }
 
-// Accumulate individual test outcomes for the final summary and exit code.
+// Collect all test outcomes before printing the final summary.
 $results = [];
 
-// Execute one named case and record its outcome without stopping later tests.
+/** Execute and record one named test while allowing subsequent tests to continue. */
 function test(string $name, callable $callback): void
 {
-    // Share the suite-wide result collection with this helper.
+    // Share the result list with the top-level test runner.
     global $results;
 
-    // Run the test callback under the common failure boundary.
+    // Run a single test independently so another failure cannot prevent later cases.
     try
     {
         $callback();
-        // Record a successful case without an error message.
+        // Record a successful case and its human-readable name.
         $results[] = [true, $name, ''];
     }
-    // Capture errors and assertion failures so remaining tests can continue.
+    // Capture unexpected failures without stopping the remaining suite.
     catch (Throwable $exception)
     {
-        // Record the failed case and full diagnostic for reporting.
+        // Record the diagnostic text for later reporting.
         $results[] = [false, $name, (string) $exception];
     }
 }
 
-// Guarantee removal of the temporary source copy even if suite setup fails.
+// Ensure the temporary test tree is cleaned after setup and execution.
 try
 {
-    // Copy the production framework and public entry point used by the fixtures.
+    // Copy the production framework and public entry point into the sandbox.
     foreach (['Core', 'public'] as $directory)
     {
         copyTree($root.'/'.$directory, $sandbox.'/'.$directory);
     }
-    // Include the root HTTP controller referenced by the public entry point.
+    // Include the root controller delegated to by the public entry point.
     copy($root.'/index.php', $sandbox.'/index.php');
-    // Install only test-owned events, middleware and view fixtures.
+    // Install test-only events, middleware and templates into the isolated tree.
     copyTree(__DIR__.'/Fixtures', $sandbox);
-    // Include the real example event for the HTTP smoke test.
+    // Include the real example event for the dependency-enabled HTTP smoke test.
     copyTree($root.'/Events/Example', $sandbox.'/Events/Example');
-    // Create a private configuration directory for parser tests.
+    // Create isolated configuration storage for the TOML test inputs.
     mkdir($sandbox.'/Configurations');
-    // Use the bundled example configuration as the known parser input.
+    // Seed a known valid TOML file without modifying the checkout.
     copy($root.'/Configurations/example.toml', $sandbox.'/Configurations/example.toml');
-    // Copy the real Twig view for the end-to-end rendering check.
+    // Copy the real greeting template for the end-to-end rendering test.
     copy($root.'/Views/example.html.twig', $sandbox.'/Views/example.html.twig');
 
-    // Load third-party libraries only for the full dependency-enabled suite.
+    // Bridge to installed third-party libraries only for the full suite.
     if (!$coreOnly)
     {
-        // Retrieve Composer's loader to redirect first-party class resolution.
+        // Obtain the real Composer loader for Twig and TOML.
         $loader = require $vendor;
-        // Prevent the original source tree from shadowing the sandbox classes.
+        // Disable the checkout App namespace so the sandbox loader resolves application classes.
         $loader->setPsr4('App\\', []);
-        // Reproduce the production vendor-directory location in the sandbox.
+        // Reproduce the configured vendor location for the sandbox HTTP controller.
         mkdir($sandbox.'/Packages');
-        // Write a bridge that uses real dependencies and maps App classes to the sandbox in HTTP subprocesses.
+        // Generate a sandbox Composer bridge for the separate HTTP test process.
         file_put_contents($sandbox.'/Packages/autoload.php', '<?php $loader = require '.var_export($vendor, true).'; $loader->setPsr4("App\\\\", [dirname(__DIR__)]); return $loader;');
     }
 
-    // Register the sandbox fallback loader for the in-process tests.
+    // Register the sandbox fallback loader before running the in-process cases.
     require $sandbox.'/Core/Autoloader.php';
-    // Execute isolated contract and component tests first.
+    // Run isolated component tests before composing the full HTTP lifecycle.
     require __DIR__.'/Unit.php';
     // Exercise dispatcher composition and the actual HTTP boundary.
     require __DIR__.'/Integration.php';
 }
-// Always remove temporary files, regardless of test or setup outcome.
+// Always remove temporary files after the suite, even on setup failure.
 finally
 {
     removeTree($sandbox);
 }
 
-// Start the aggregate failure counter at zero.
+// Start the final failure counter at zero.
 $failed = 0;
-// Report every recorded result in execution order.
+// Print each case and collect the count of unsuccessful cases.
 foreach ($results as [$passed, $name, $message])
 {
-    // Choose a readable PASS or FAIL label from the recorded boolean outcome.
     echo ($passed ? 'PASS' : 'FAIL')." $name\n";
 
-    // Count only failed cases and emit their detailed diagnostics.
+    // Include diagnostics only for failed cases.
     if (!$passed)
     {
-        // Increment the total used by the process exit status.
+        // Increment the count used to select the process exit status.
         $failed++;
         fwrite(STDERR, "$message\n");
     }
 }
 
 echo count($results).' tests, '.$failed." failures.\n";
-// Explicitly disclose which dependency-enabled cases were skipped.
+// Explicitly disclose the dependency-enabled coverage omitted by offline mode.
 if ($coreOnly) echo "CORE ONLY: Twig, TOML and dependency-enabled HTTP tests were not run.\n";
-// Return shell success only when every executed test passed.
+// Return a nonzero process status whenever any test failed.
 exit($failed === 0 ? 0 : 1);

@@ -5,14 +5,14 @@ namespace App\Events\Example;
 use App\Core\Bootstrap;
 use App\Core\EventInterface\iGet;
 
-// Provide a minimal runnable GET event demonstrating Twig rendering.
+/** Bundled example event demonstrating the Twig rendering workflow. */
 final class Index implements iGet
 {
-    // Implement the iGet contract; render the example page through the initialized Twig environment.
+    /** Serve the example page through the shared Twig renderer. */
     #[\Override]
     public function get(): void
     {
-        // Emit the rendered HTML directly with a sample template variable.
+        // Render the example template with a demonstration value and emit the HTML body.
         echo Bootstrap::$twig->render('example.html.twig', ['name' => 'Claritie']);
     }
 }

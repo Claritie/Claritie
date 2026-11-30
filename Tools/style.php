@@ -1,97 +1,97 @@
 <?php
 
-// Inspect first-party PHP source and return line-numbered violations of the mechanically enforced style rules.
+/** Inspect source text and PHP tokens for enforceable Claritie formatting rules. */
 function styleViolations(string $source): array
 {
-    // Collect all violations instead of stopping after the first formatting error.
+    // Collect every violation rather than stopping at the first one.
     $violations = [];
-    // Retain physical source lines for blank-line and whitespace validation.
+    // Retain physical source lines for whitespace and preceding-line checks.
     $lines      = explode("\n", $source);
 
-    // Reject a UTF-8 byte-order mark that could emit output before headers.
+    // Reject a byte-order mark before PHP output.
     if (str_starts_with($source, "\xEF\xBB\xBF")) $violations[] = '1: UTF-8 BOM is not permitted.';
-    // Reject carriage returns so source uses LF consistently.
+    // Require LF line endings consistently across platforms.
     if (str_contains($source, "\r")) $violations[] = '1: Use LF line endings.';
-    // Require a single trailing newline and no extra blank lines at EOF.
+    // Require a single terminal newline, not a missing or extra blank line.
     if (!str_ends_with($source, "\n") || str_ends_with($source, "\n\n")) $violations[] = '1: Use exactly one final newline.';
 
-    // Check physical whitespace on every source line.
+    // Inspect physical lines for whitespace problems independently of token checks.
     foreach ($lines as $index => $line)
     {
-        // Flag trailing spaces or tabs, including whitespace-only blank lines.
+        // Reject spaces or tabs at the end of any line.
         if (preg_match('/[ \t]+$/', $line)) $violations[] = ($index + 1).': Trailing whitespace.';
-        // Flag indentation tabs even when preceded by spaces.
+        // Reject tabs in leading indentation.
         if (preg_match('/^ *\t/', $line)) $violations[] = ($index + 1).': Indent with spaces, not tabs.';
     }
 
-    // Tokenize PHP so keywords and operators in strings or comments are not mistaken for code.
+    // Tokenize PHP so strings and comments cannot be mistaken for executable operators or keywords.
     $tokens = token_get_all($source);
-    // Track the current physical line while traversing tokens.
+    // Track the current token's physical line, starting at line one.
     $line   = 1;
 
-    // Inspect each PHP token and its neighbors for statement and concatenation rules.
+    // Inspect each PHP token and its neighbors.
     foreach ($tokens as $index => $token)
     {
-        // Extract the text consistently from structured tokens and single-character tokens.
+        // Extract the token text for line counting and keyword recognition.
         $text = is_array($token) ? $token[1] : $token;
 
-        // Inspect only actual return and throw language tokens.
+        // Only executable return and throw tokens trigger the statement layout rule.
         if (is_array($token) && in_array($token[0], [T_RETURN, T_THROW], true))
         {
-            // Retrieve the complete source line containing the keyword.
+            // Read the physical line containing the keyword to detect inline statements.
             $lineStart = $lines[$line - 1] ?? '';
-            // Normalize the diagnostic label and matching expression.
+            // Normalize the keyword for case-insensitive checking and diagnostics.
             $keyword   = strtolower($text);
 
-            // Require an own-line keyword, one empty preceding line, and no second empty line above it.
+            // Require a standalone statement and exactly one empty preceding line.
             if (!preg_match('/^ *'.preg_quote($keyword, '/').'\b/i', $lineStart) ||
                 $line < 2 || $lines[$line - 2] !== '' ||
                 ($line > 2 && $lines[$line - 3] === ''))
             {
-                // Report the exact keyword and source line when the statement layout is invalid.
+                // Record the precise line and required return/throw layout.
                 $violations[] = $line.': Put '.$keyword.' on its own statement line with exactly one empty line above.';
             }
         }
 
-        // Inspect only a literal concatenation operator, not decimal values or quoted dots.
+        // Inspect only the concatenation punctuation token, not periods embedded in literals.
         if ($token === '.')
         {
-            // Get the preceding token, if present, to check whitespace before the dot.
+            // Read the immediate preceding token to detect left-side whitespace.
             $previous = $tokens[$index - 1] ?? null;
-            // Get the following token, if present, to check whitespace after the dot.
+            // Read the immediate following token to detect right-side whitespace.
             $next     = $tokens[$index + 1] ?? null;
 
-            // Either adjacent whitespace token constitutes a concatenation violation.
+            // Reject a whitespace token on either side of the concatenation operator.
             if ((is_array($previous) && $previous[0] === T_WHITESPACE) ||
                 (is_array($next) && $next[0] === T_WHITESPACE))
             {
-                // Record the operator violation with its physical line number.
+                // Record the offending concatenation line.
                 $violations[] = $line.': No whitespace around string concatenation (.).';
             }
         }
 
-        // Advance by the number of embedded newlines so multiline comments and strings remain accounted for.
+        // Advance the physical line counter by the newlines in the current token.
         $line += substr_count($text, "\n");
     }
-    // Return every recorded diagnostic for the caller to report or assert.
+    // Return all recorded diagnostics for the supplied source.
 
     return $violations;
 }
 
-// Run the independent style-checker fixtures instead of scanning the repository when requested.
+// Run the checker against known valid and invalid samples instead of scanning the repository.
 if (in_array('--self-test', $argv, true))
 {
-    // Represent a correctly spaced return with compact concatenation.
+    // Provide correctly spaced return and concatenation statements as a positive control.
     $valid = "<?php\n\nfunction example()\n{\n\n    return 'a'.'b';\n}\n";
-    // Represent inline return, missing throw separation and spaced concatenation violations.
+    // Exercise inline return, spaced concatenation and a throw lacking a blank line.
     $invalid = "<?php\nfunction example()\n{\n    if (true) return 'a' . 'b';\n    throw new Exception();\n}\n";
-    // Ensure misleading keywords and dots in strings and comments do not trigger rules.
+    // Verify that comment and string contents are not mistaken for executable tokens.
     $literal = "<?php\n// return and throw with a . b\n\$text = 'a . b; return; throw;';\n";
     // Verify that more than one empty line before a return is rejected.
     $multiple = "<?php\n\nfunction example()\n{\n\n\n    return null;\n}\n";
-    // Verify indentation tabs and trailing whitespace are detected.
+    // Verify tab indentation and trailing whitespace are independently reported.
     $leading = "<?php\n\nfunction example()\n{\n    \t\$value = 1; \n\n    return \$value;\n}\n";
-    // Pair each source fixture with its exact expected violation count.
+    // Pair each source sample with its expected violation count.
     $cases = [
         [0, $valid],
         [3, $invalid],
@@ -100,65 +100,65 @@ if (in_array('--self-test', $argv, true))
         [2, $leading],
     ];
 
-    // Run every fixture through the same token-based checker used in CI.
+    // Run every self-test with the same production checker.
     foreach ($cases as [$expected, $source])
     {
-        // Count detected violations to compare with the known expected result.
+        // Count actual violations to detect both false positives and missed violations.
         $actual = count(styleViolations($source));
 
-        // Any mismatch means the checker itself is unreliable.
+        // Fail the checker self-test if its behavior differs from the expected count.
         if ($actual !== $expected)
         {
             fwrite(STDERR, "Style self-test expected $expected, got $actual.\n");
-            // Fail the self-test command immediately when a fixture disagrees.
+            // Fail the checker itself so CI cannot accept an unreliable style gate.
             exit(1);
         }
     }
 
     echo "5 style self-tests passed.\n";
-    // Report success only after every fixture matches its expectation.
+    // Report self-test success only after every fixture matches its expectation.
     exit(0);
 }
 
-// Resolve the project root without relying on the shell working directory.
+// Anchor the scan to the repository root, not the invocation directory.
 $root = dirname(__DIR__);
-// Start with the root HTTP controller, which is not inside a scanned subdirectory.
+// Include the root HTTP front controller before traversing first-party directories.
 $paths = [$root.'/index.php'];
 
-// Include every first-party source, application, fixture and tooling directory.
+// Scan all first-party source roots including tests and development tools.
 foreach (['Core', 'Configurations', 'Events', 'Middleware', 'Models', 'UseCases', 'Views', 'Tests', 'Tools', 'public'] as $directory)
 {
-    // Resolve the next configured directory relative to the project root.
+    // Resolve the current source directory against the repository root.
     $path = $root.'/'.$directory;
 
-    // Treat absent application extension directories as empty.
+    // Skip optional source directories that have not yet been created.
     if (!is_dir($path)) continue;
 
-    // Walk the full directory tree while ignoring dot navigation entries.
+    // Walk the selected source tree recursively without scanning dot entries.
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)) as $file)
     {
-        // Add only regular PHP files to the lint list, excluding other file types.
+        // Include only regular files ending in the PHP extension.
         if ($file->isFile() && $file->getExtension() === 'php') $paths[] = $file->getPathname();
     }
 }
 
-// Make diagnostic ordering deterministic across platforms and runs.
+// Keep the diagnostic order stable across filesystems and runs.
 sort($paths);
-// Initialize the aggregate style violation counter.
+// Track the total number of violations across all files.
 $count = 0;
 
-// Check every discovered PHP file independently.
+// Check each source file in stable sorted order.
 foreach ($paths as $path)
 {
-    // Report every violation from each file using its repository-relative path.
+    // Print every violation with a repository-relative file path.
     foreach (styleViolations(file_get_contents($path)) as $violation)
     {
         fwrite(STDERR, substr($path, strlen($root) + 1).':'.$violation."\n");
-        // Count each diagnostic so the command can fail if any violation exists.
+        // Increment the count so any finding makes CI fail.
         $count++;
     }
 }
 
 echo count($paths)." PHP files checked; $count style violations.\n";
-// Use zero exit status only when all scanned source files conform.
+// Return a failing process status when any style violation was found.
 exit($count === 0 ? 0 : 1);

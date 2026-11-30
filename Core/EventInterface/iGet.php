@@ -2,9 +2,9 @@
 
 namespace App\Core\EventInterface;
 
-// Define the zero-argument GET event contract.
+/** Optional event contract for a GET handler without positional arguments. */
 interface iGet
 {
-    // Handle GET without returning a value; write the response using normal PHP output APIs.
+    /** Handle a GET request with no required positional arguments and no return value. */
     public function get(): void;
 }

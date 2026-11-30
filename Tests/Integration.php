@@ -2,33 +2,33 @@
 
 use App\Core\Dispatcher;
 
-// Run the dispatcher in process and collect status, body, returned value and middleware trace.
+/** Invoke the production dispatcher directly and capture its status, body, result and trace. */
 function dispatch(string $method, $uri): array
 {
-    // Clear prior middleware and event markers to isolate this request.
+    // Reset the trace for each dispatch so execution order is independent of previous tests.
     $GLOBALS['claritieTrace'] = [];
-    // Capture echoed output without sending it to the test runner's stdout.
+    // Capture event output separately from the returned value.
     ob_start();
 
-    // Run dispatch while guaranteeing buffer cleanup on exceptions.
+    // Ensure the buffer is removed even if dispatch throws.
     try
     {
-        // Capture the value propagated by the event and middleware chain.
+        // Capture the pipeline's return value independently of emitted output.
         $result = Dispatcher::handle($method, $uri);
-        // Read the emitted response body before discarding the capture buffer.
+        // Read the response body before cleaning the output buffer.
         $output = ob_get_contents();
     }
-    // Always close the capture buffer, including on event exceptions.
+    // Restore the original buffer state after dispatch.
     finally
     {
         ob_end_clean();
     }
-    // Expose status, output, return value and execution order as a single assertion tuple.
+    // Expose status, body, returned value and middleware trace as one assertion tuple.
 
     return [http_response_code(), $output, $result, $GLOBALS['claritieTrace']];
 }
 
-// Verify normalized GET routing, HEAD fallback and the exact middleware execution order.
+// Regression scenario: GET dispatches through middleware in the intended order.
 test('GET dispatches through middleware in the intended order', function ()
 {
     same([200, 'GET', null, ['pre first', 'pre nested', 'event', 'post', 'pre first return']], dispatch('GET', '/Spec/Probe'));
@@ -36,14 +36,14 @@ test('GET dispatches through middleware in the intended order', function ()
     same('GET', dispatch('HEAD', '/Spec/Probe')[1]);
 });
 
-// Check variadic positional arguments, percent decoding and literal plus preservation.
+// Regression scenario: POST decodes and passes all route parameters.
 test('POST decodes and passes all route parameters', function ()
 {
     same('["hello world","a+b","42"]', dispatch('POST', '/Spec/Probe/hello%20world/a+b/42')[1]);
     same('[]', dispatch('POST', '/Spec/Probe')[1]);
 });
 
-// Exercise longest-prefix resolution, optional arguments and shorter-prefix fallback.
+// Regression scenario: Nested event routes resolve and return optional arguments.
 test('Nested event routes resolve and return optional arguments', function ()
 {
     same([200, 'first:default', 'event result'], array_slice(dispatch('GET', '/Spec/Nested/Show/first'), 0, 3));
@@ -51,7 +51,7 @@ test('Nested event routes resolve and return optional arguments', function ()
     same('parent:missing|first', dispatch('GET', '/Spec/Nested/missing/first')[1]);
 });
 
-// Reject both missing required arguments and surplus arguments before invoking events.
+// Regression scenario: Invalid argument counts are reported as 400.
 test('Invalid argument counts are reported as 400', function ()
 {
     same(400, dispatch('GET', '/Spec/Nested/Show')[0]);
@@ -59,7 +59,7 @@ test('Invalid argument counts are reported as 400', function ()
     same(400, dispatch('GET', '/Spec/Probe/extra')[0]);
 });
 
-// Verify explicit method precedence, generic fallback and unsupported verb rejection.
+// Regression scenario: Generic iHandle fallback and method precedence.
 test('Generic iHandle fallback and method precedence', function ()
 {
     same('specific', dispatch('GET', '/Spec/Generic')[1]);
@@ -67,27 +67,27 @@ test('Generic iHandle fallback and method precedence', function ()
     same(405, dispatch('TRACE', '/Spec/Generic')[0]);
 });
 
-// Ensure helpers and private, static, magic or unsupported methods cannot be dispatched.
+// Regression scenario: Unregistered, private, static and magic methods are not exposed.
 test('Unregistered, private, static and magic methods are not exposed', function ()
 {
-    // Exercise every prohibited method category against the same fixture.
+    // Exercise disallowed methods, helper names and magic names against the same event.
     foreach (['PUT', 'DELETE', 'helper', '__construct', 'handle', 'TRACE'] as $method)
     {
         same([405, 'Method not allowed.', null, []], dispatch($method, '/Spec/Probe'));
     }
 });
 
-// Ensure invalid paths never reach middleware or expose internal paths.
+// Regression scenario: Malformed paths are rejected without middleware or filesystem leakage.
 test('Malformed paths are rejected without middleware or filesystem leakage', function ()
 {
-    // Cover missing segments, traversal, decoded separators, control characters and invalid encodings.
+    // Exercise malformed, encoded and traversal-like route inputs.
     foreach (['', '/', '/Spec', '//Spec/Probe', '/Spec//Probe', '/Spec/../Probe', '/Spec/%2e%2e/Probe', '/Spec/Probe/a%2Fb', '/Spec/Probe/a%5Cb', '/Spec/Probe/%00', '/Spec/Probe/%ZZ', '/Spec/Probe/%0a', null] as $path)
     {
         same([400, 'Invalid route.', null, []], dispatch('GET', $path));
     }
 });
 
-// Verify repeated 404 responses and successful recovery on a later valid route.
+// Regression scenario: Missing routes consistently return 404 on repeated requests.
 test('Missing routes consistently return 404 on repeated requests', function ()
 {
     same([404, 'Not found.', null, []], dispatch('GET', '/Spec/Unknown'));
@@ -95,103 +95,99 @@ test('Missing routes consistently return 404 on repeated requests', function ()
     same(200, dispatch('GET', '/Spec/Probe')[0]);
 });
 
-// Distinguish a missing/non-instantiable class declaration from a missing file.
+// Regression scenario: Missing and abstract event classes return sanitized 500.
 test('Missing and abstract event classes return sanitized 500', function ()
 {
     same([500, 'Internal server error.', null, []], dispatch('GET', '/Spec/Broken'));
     same([500, 'Internal server error.', null, []], dispatch('GET', '/Spec/AbstractEvent'));
 });
 
-// Prove middleware can stop dispatch or replace route arguments before invocation.
+// Regression scenario: Pre middleware can short-circuit and rewrite route parameters.
 test('Pre middleware can short-circuit and rewrite route parameters', function ()
 {
     same([403, 'blocked', 'blocked', ['pre first']], dispatch('POST', '/Spec/Probe/stop'));
     same('["rewritten"]', dispatch('POST', '/Spec/Probe/rewrite')[1]);
 });
 
-// Ensure in-process dispatch propagates exceptions for the front controller to sanitize.
+// Regression scenario: Event exceptions propagate to front controller boundary.
 test('Event exceptions propagate to front controller boundary', function ()
 {
     throws(RuntimeException::class, fn () => dispatch('GET', '/Spec/Failure'));
 });
 
-// Start a temporary loopback PHP server, supply an HTTP request helper, and always stop the server.
+/** Start a temporary PHP server, provide an HTTP client to the callback, then stop the server. */
 function withHttpServer(string $sandbox, callable $callback): void
 {
-    // Ask the OS for an available ephemeral loopback port to avoid hard-coded port conflicts.
+    // Reserve an ephemeral loopback port instead of hard-coding a potentially occupied port.
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-    // Read the assigned host and port for the PHP server and client.
+    // Recover the allocated host and port for the child server and HTTP client.
     $address = stream_socket_get_name($socket, false);
-    // Release the temporary port reservation so the PHP process can bind it.
+    // Release the temporary listening socket before starting PHP's server.
     fclose($socket);
-    // Keep subprocess output in the sandbox rather than mixing it with test results.
+    // Keep child process diagnostics inside the isolated test tree.
     $log = $sandbox.'/server.log';
-    // Launch PHP with the real public document root and front controller router.
+    // Launch the real PHP front controller with stdout and stderr redirected to the log.
     $process = proc_open([PHP_BINARY, '-S', $address, '-t', $sandbox.'/public', $sandbox.'/public/index.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $sandbox);
-    // Detect process creation failure before accessing its pipes.
+    // Detect a failed process launch before using its pipes.
     if (!is_resource($process))
     {
-        // Fail explicitly if no test server process was started.
+        // Fail the test rather than attempting requests against a missing server.
 
         throw new RuntimeException('Unable to start test HTTP server.');
     }
-    // Close unused subprocess stdin so the parent does not leak descriptors.
     fclose($pipes[0]);
 
-    // Ensure the server is terminated regardless of readiness or assertion failures.
+    // Guarantee child-process cleanup after HTTP assertions.
     try
     {
-        // Track whether the child has begun accepting loopback connections.
+        // Track readiness explicitly so an unavailable server fails the test.
         $ready = false;
-        // Bound readiness polling to avoid waiting indefinitely for a failed server.
+        // Poll for startup with a bounded number of attempts.
         for ($attempt = 0; $attempt < 50; $attempt++)
         {
-            // Probe the server with a short connection timeout; initial connection failures are expected.
+            // Try a short loopback connection without treating expected startup failures as test exceptions.
             $connection = @stream_socket_client('tcp://'.$address, $errno, $error, 0.1);
-            // A successful socket means the process is ready to receive HTTP requests.
+            // A successful connection indicates that the child server is listening.
             if ($connection !== false)
             {
                 fclose($connection);
-                // Record readiness so the test can assert startup succeeded.
+                // Record readiness before leaving the polling loop.
                 $ready = true;
-                // Stop polling immediately once the server accepts connections.
                 break;
             }
-            // Avoid busy-spinning while the child starts.
             usleep(50000);
         }
         same(true, $ready);
 
-        // Provide a reusable client callback that returns status, body and raw headers.
+        // Build a reusable HTTP client callback for assertions against this server.
         $request = function ($method, $path) use ($address)
         {
-            // Allow non-2xx bodies to be read as test data and bound HTTP request duration.
+            // Set the verb, retain error responses, and bound the read time.
             $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 5]]);
-            // Open a real HTTP stream so response headers can be read portably from its metadata.
+            // Open the real HTTP response as a stream to obtain its metadata on all supported PHP versions.
             $stream = fopen('http://'.$address.$path, 'r', false, $context);
 
-            // Read the complete response while ensuring the stream is closed.
+            // Close the HTTP response stream even when reading fails.
             try
             {
-                // Capture the response body for exact or substring assertions.
+                // Read the complete response body for assertions.
                 $body = stream_get_contents($stream);
-                // Read wrapper metadata rather than the deprecated HTTP response-header variable.
+                // Read response headers from stream metadata instead of the deprecated global.
                 $headers = stream_get_meta_data($stream)['wrapper_data'];
             }
-            // Release the stream after reading or an exception.
+            // Release the response stream regardless of read outcome.
             finally
             {
                 fclose($stream);
             }
-            // Extract the numeric status from the status line and return it with body and headers.
+            // Return the numeric status, body and joined headers for assertions.
 
             return [(int) explode(' ', $headers[0])[1], $body, implode("\n", $headers)];
         };
 
-        // Run the supplied assertions against the live server.
         $callback($request);
     }
-    // Terminate and reap the child to avoid leaving a process or bound port behind.
+    // Stop and reap the child server even if a test assertion fails.
     finally
     {
         proc_terminate($process);
@@ -199,51 +195,49 @@ function withHttpServer(string $sandbox, callable $callback): void
     }
 }
 
-// Verify missing Composer dependencies produce a sanitized 500 and a bodyless HEAD response.
+// Regression scenario: HTTP front controller sanitizes missing dependency failures.
 test('HTTP front controller sanitizes missing dependency failures', function () use ($sandbox)
 {
-    // Locate the sandbox autoloader so the startup failure can be reproduced.
+    // Locate the sandbox dependency bridge to simulate an incomplete installation.
     $autoload = $sandbox.'/Packages/autoload.php';
-    // Remember whether the full suite installed an autoloader that needs restoration.
+    // Remember whether there is an autoloader to temporarily disable and later restore.
     $exists = is_file($autoload);
-    // Temporarily hide dependencies only if the bridge file exists.
+    // Disable the bridge only when the full suite created it.
     if ($exists) rename($autoload, $autoload.'.disabled');
 
-    // Run the failure requests while ensuring the bridge can be restored.
+    // Verify startup failure while the bridge is absent.
     try
     {
-        // Use the real HTTP boundary rather than a direct dispatcher call.
         withHttpServer($sandbox, function ($request)
         {
             same([500, 'Internal server error.'], array_slice($request('GET', '/Spec/Probe'), 0, 2));
             same([500, ''], array_slice($request('HEAD', '/Spec/Probe'), 0, 2));
         });
     }
-    // Restore the dependency bridge after the missing-file simulation.
+    // Restore the autoloader so later dependency-enabled tests remain isolated.
     finally
     {
-        // Only restore a file that was previously moved.
+        // Restore only the file that was previously moved.
         if ($exists) rename($autoload.'.disabled', $autoload);
     }
 });
 
-// Require real Twig and Composer dependencies for the complete HTTP smoke test.
+// Run real Twig and HTTP integration coverage only when dependencies are available.
 if (!$coreOnly)
 {
-    // Exercise routing, sessions, views, HEAD, HTTP error headers and the public document root.
+    // Regression scenario: HTTP front controller serves Twig, query paths, errors and HEAD.
     test('HTTP front controller serves Twig, query paths, errors and HEAD', function () use ($sandbox)
     {
-        // Run all HTTP assertions against one isolated server instance.
         withHttpServer($sandbox, function ($request)
         {
-            // Capture all three response components to check rendering, status and session cookies.
+            // Separate the HTTP response fields to verify the successful page and session cookie.
             [$status, $body, $headers] = $request('GET', '/Example/Index?test=1');
             same(200, $status);
             same(true, str_contains($body, 'Hello, Claritie!'));
             same(true, str_contains(strtolower($headers), 'set-cookie:'));
             same([200, ''], array_slice($request('HEAD', '/Spec/Probe'), 0, 2));
             same([200, '["a","b"]'], array_slice($request('POST', '/Spec/Probe/a/b'), 0, 2));
-            // Capture the unsupported-method response to check both status and Allow header.
+            // Capture the unsupported-method response to check its status, body and Allow header.
             [$status, $body, $headers] = $request('DELETE', '/Spec/Probe');
             same(405, $status);
             same('Method not allowed.', $body);

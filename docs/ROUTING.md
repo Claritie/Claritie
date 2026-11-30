@@ -1,33 +1,28 @@
 # Routing and events
 
-## Path-to-class resolution
+[Documentation home](README.md)
 
-Routes are case-sensitive at the filesystem level. The final event segment has its first character capitalized. At least two segments are required. The dispatcher tries the longest path prefix first; any remaining decoded segments become positional method arguments.
+## File-based routing
 
-| Request path | Candidate event | Arguments |
+| Request | Expected file | Handler |
 | --- | --- | --- |
-| /Example/Index | Events/Example/Index.php | none |
-| /Orders/Show/42 | Events/Orders/Show.php (if present) | 42 |
-| /Admin/Orders/Show/42 | Events/Admin/Orders/Show.php (if present) | 42 |
-| /Spec/Nested/missing/first | Events/Spec/Nested.php (fixture fallback) | missing, first |
+| GET /Example/Index | Events/Example/Index.php | get() |
+| POST /Orders/Save/42 | Events/Orders/Save.php | post('42') |
+| GET /Admin/Orders/Show/42 | Events/Admin/Orders/Show.php | get('42') |
 
-The dispatcher builds an App namespace from directory names. A matching file is loaded once. If it declares the wrong class or an abstract class, the result is 500 rather than fallback to a shorter prefix.
+Only the first is bundled. The dispatcher tries the longest path first, then progressively shorter candidates. For /Admin/Orders/Show/42 it first rejects the numeric class segment, then checks Show.php. If a parent file matches, remaining decoded segments become arguments. A matching file with an invalid class produces 500 rather than falling back.
 
-## Validation
+Directories retain their case; the final class segment uses ucfirst. The matching namespace is App\\Events followed by directory names. Candidate class/directory segments must be PHP identifiers. Query strings are stripped by the front controller, not parsed by Dispatcher::handle.
 
-The URI must be a string with one leading slash. Outer slashes are trimmed; empty internal segments, dot traversal, malformed percent escapes, decoded slash/backslash and ASCII control characters are rejected. Segments are decoded exactly once with raw URL decoding (a literal plus remains a plus). Candidate class path segments must be PHP identifiers. Argument segments need not be identifiers.
+## Method selection
 
-The front controller strips the query string. Read query fields through PHP's `$_GET` and validate them separately. Use normal PHP request APIs for bodies and uploads. The dispatcher does not validate application data, convert JSON, or enforce authorization.
+1. Allow only GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS.
+2. Prefer the corresponding lowercase public instance method.
+3. For HEAD, try get if head is absent.
+4. For a class implementing iHandle, use public instance handle as fallback.
+5. Otherwise emit 405 with the computed Allow header when headers are writable.
 
-## Handler selection
-
-Supported HTTP methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS. Verbs are case-normalized. The selected method must be public and non-static.
-
-Priority:
-1. Explicit lowercase verb method.
-2. HEAD falls back to GET.
-3. A class implementing iHandle can fall back to handle for a supported verb.
-4. Otherwise return 405 and advertise available methods in Allow (when headers are writable).
+Private, static, magic and unrelated helper methods are not exposed. The dispatcher does not automatically implement OPTIONS, CORS or REST semantics.
 
 | Interface | Contract |
 | --- | --- |
@@ -35,39 +30,46 @@ Priority:
 | iPost | post(mixed ...$parameters): void |
 | iHandle | handle(mixed ...$parameters): void |
 
-Interfaces are optional for ordinary verb-specific methods; iHandle is required for generic fallback. A GET event with required positional parameters should not implement iGet. PHP checks types at invocation; the dispatcher checks argument counts, not application-specific parameter values.
+Events can instead define custom handler signatures; optional arguments and variadics are supported. Construction uses a zero-argument constructor, and invocation uses positional arguments. Use application validation for domain-specific types and values.
 
-Example POST event, saved as Events/Orders/Save.php:
+## Example: a parameterized event
+
+Create Events/Orders/Show.php for a hypothetical order lookup. This handler does not implement iGet because it requires a positional argument.
 
 ```php
 <?php
 
 namespace App\Events\Orders;
 
-use App\Core\EventInterface\iPost;
-
-final class Save implements iPost
+final class Show
 {
-    // Demonstrate variadic argument delivery, not actual persistence.
-    #[\Override]
-    public function post(mixed ...$parameters): void
+    /** Demonstrate a required route argument and a JSON response. */
+    public function get(string $id): void
     {
-        header('Content-Type: application/json; charset=UTF-8');
-        echo json_encode($parameters, JSON_THROW_ON_ERROR);
+        // Use the example identifier to show how route values reach event methods.
+        $order = ['id' => $id];
+
+        // Set the response type explicitly because dispatch does not serialize results.
+        header('Content-Type: application/json');
+        echo json_encode($order, JSON_THROW_ON_ERROR);
     }
 }
 ```
 
-A request to POST /Orders/Save/42 returns a JSON array containing the string 42.
+A GET to /Orders/Show/42 emits a JSON object with the string identifier 42. A missing argument yields 400 before the handler executes. This example does not retrieve a database record or authorize access; real application code must do both where appropriate.
 
-## Status behavior
+## Path validation and arguments
 
-| Status | Framework cause |
+The path must be a string starting with one slash, with at least two segments. Leading/trailing slashes are trimmed; internal empty segments are rejected. Percent escapes must be well formed; segments are decoded once with rawurldecode, which preserves literal plus signs. Empty segments, dot/dot-dot segments, decoded slash/backslash and ASCII control characters are rejected. Middleware can rewrite the parameter array; reflection checks required argument count and the maximum for non-variadic handlers.
+
+## Responses
+
+| Status | Meaning |
 | --- | --- |
-| 200 | Default at start of dispatch; application may override |
-| 400 | Invalid route or invalid argument array/count |
+| 200 | Default at dispatcher entry; handlers may change it |
+| 400 | Malformed path or invalid parameter collection/count |
 | 404 | No matching event file |
-| 405 | No permitted method, with Allow header where possible |
-| 500 | Missing/non-instantiable class or exception at HTTP boundary |
+| 405 | No permitted method |
+| 500 | Invalid event class or unhandled startup/event error |
 
-An application can set other statuses through standard PHP APIs. A constructor or method throwing an exception is handled by the HTTP controller; direct calls to Dispatcher may propagate it. HEAD body suppression occurs only at the HTTP entry point, not in direct dispatcher calls.
+Use echo, header and http_response_code for responses. Event return values are not automatically serialized or emitted. Query parameters and request bodies use PHP's normal request APIs. HEAD output is discarded by the HTTP controller; direct calls to Dispatcher::handle do not remove it. Route errors use plain text and avoid internal paths.

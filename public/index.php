@@ -1,4 +1,4 @@
 <?php
 
-// Expose only the public entry point and delegate to the shared root front controller.
+// Forward requests from the public document root to the shared front controller.
 require_once __DIR__.'/../index.php';

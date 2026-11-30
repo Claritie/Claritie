@@ -2,17 +2,20 @@
 
 namespace App\Core\Middleware;
 
-// Provide the post-processing discovery entry point for the pipeline.
+/** Discover the post-processing stage independently of event execution. */
 trait PostMiddleware
 {
-    // Reuse the shared recursive scanner.
+    // Reuse the shared recursive discovery rules.
     use AbstractMiddleware;
 
-    // List middleware classes that execute after the event returns.
-    /** @return list<string> */
+    /**
+     * Return the ordered list of discoverable post-processing middleware class names.
+     *
+     * @return list<string>
+     */
     public function postMiddleware(): array
     {
-        // Discover classes using the post-processing directory and matching namespace.
+        // Discover the post-processing classes under their corresponding App namespace.
 
         return $this->scanDirectory('/Middleware/PostProcessing', 'App\Middleware\PostProcessing\\');
     }

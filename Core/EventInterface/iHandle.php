@@ -2,9 +2,9 @@
 
 namespace App\Core\EventInterface;
 
-// Opt an event into the generic fallback for supported HTTP methods.
+/** Opt-in contract for generic handling of allowed HTTP verbs. */
 interface iHandle
 {
-    // Handle arbitrary positional route parameters when no explicit verb handler is selected.
+    /** Handle an allowed HTTP verb through the generic variadic fallback. */
     public function handle(mixed ...$parameters): void;
 }

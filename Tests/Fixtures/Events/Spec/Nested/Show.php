@@ -2,14 +2,15 @@
 
 namespace App\Events\Spec\Nested;
 
-// Provide a more specific nested event with required and optional arguments.
+// Exercise nested routing, required and optional arguments, and non-void results.
 class Show
 {
-    // Echo both arguments and return an independent value to test optional arity and result propagation.
+    /** Emit the supplied/default arguments and return a separate result for direct dispatch assertions. */
     public function get($first, $second = 'default')
     {
+        // Expose both effective arguments in the body.
         echo "$first:$second";
-        // Return a distinct value to prove the response body and handler result are separate.
+        // Provide a distinct result for the dispatcher and middleware chain.
 
         return 'event result';
     }

@@ -1,58 +1,48 @@
-<img width="614" height="614" alt="Claritie Framework logo" src="https://github.com/Claritie/Claritie/blob/main/Claritie%20Framework%20Logo%20(SQ).jpg" />
+<img width="220" height="220" alt="Claritie framework logo" src="Claritie%20Framework%20Logo%20(SQ).jpg" />
 
 # Claritie
 
-A lightweight, event-driven PHP web framework. Routes resolve directly to event classes, middleware composes request processing, Twig renders views, and TOML stores configuration.
+A lightweight, event-oriented PHP web framework. PHP classes handle HTTP requests, middleware surrounds their execution, Twig renders views, and TOML supplies optional configuration.
 
-**PHP 8.3+ · Composer · Twig 3 · TOML · MIT**
-
-## Get running
+## Start here
 
 ```sh
 composer install
 php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
-Open <http://127.0.0.1:8000/Example/Index>. The bundled event renders a simple greeting.
-
-Use `public/` as the document root. The PHP development server is not a production server.
-
-## How it works
+Open [the example page](http://127.0.0.1:8000/Example/Index). Requirements: PHP 8.3 or later within PHP 8.x, Composer 2 and the extensions required by installed packages.
 
 ```mermaid
-flowchart TD
-    A[HTTP request] --> B[Public front controller]
-    B --> C[Session and Twig bootstrap]
-    C --> D[Route and HTTP method resolution]
-    D --> E[Pre-processing middleware]
-    E --> F[Event]
-    F --> G[Post-processing middleware]
-    G --> H[HTTP response]
-    D --> I[Sanitized HTTP error]
-    E --> H
+flowchart LR
+    A[HTTP request] --> B[Front controller]
+    B --> C[Dispatcher]
+    C --> D[Pre middleware]
+    D --> E[Event]
+    E --> F[Post middleware]
+    F --> G[HTTP output]
 ```
-
-The event writes the response using standard PHP output and header APIs. Its return value is independently propagated through middleware. A pre middleware may short-circuit; failed route resolution does not enter the middleware pipeline.
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md).
-
 | Guide | What it explains |
 | --- | --- |
-| [Getting started](docs/GETTING-STARTED.md) | Requirements, installation and first event |
-| [Architecture](docs/ARCHITECTURE.md) | Source layout and request lifecycle |
-| [Routing and events](docs/ROUTING.md) | Resolution, method contracts, parameters and errors |
-| [Middleware](docs/MIDDLEWARE.md) | Discovery, ordering, continuation and examples |
-| [Configuration and views](docs/CONFIGURATION-AND-VIEWS.md) | TOML, Twig and template security |
-| [API reference](docs/API-REFERENCE.md) | Every framework class, trait, interface and method |
-| [Deployment and security](docs/DEPLOYMENT.md) | Document root, production setup, limitations |
-| [Testing and quality](docs/TESTING.md) | Test runner, fixtures, CI and strict analyzers |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | Symptoms, causes and fixes |
-| [PHP coding conventions](docs/PHP-STYLE.md) | Authoritative source formatting and comments |
-| [Historical review](docs/REVIEW.md) | Original completion findings and verification |
+| [Documentation home](docs/README.md) | Reading paths and framework overview |
+| [Getting started](docs/GETTING-STARTED.md) | Install, run and build your first event |
+| [Architecture](docs/ARCHITECTURE.md) | Components, execution and filesystem layout |
+| [Routing and events](docs/ROUTING.md) | Matching, arguments, handlers and HTTP statuses |
+| [Middleware](docs/MIDDLEWARE.md) | Discovery, continuations, ordering and examples |
+| [Configuration and views](docs/CONFIGURATION-AND-VIEWS.md) | TOML, Twig, escaping and cache |
+| [API reference](docs/API.md) | Every core class, method and contract |
+| [Testing and quality](docs/TESTING.md) | Test inventory, CI and strict static analysis |
+| [Deployment and security](docs/DEPLOYMENT.md) | Document root, routing, operational checks and limits |
+| [PHP conventions](docs/PHP-STYLE.md) | Mandatory formatting and development rules |
+| [Review history](docs/REVIEW.md) | Original findings and implementation decisions |
+| [Maintenance](docs/MAINTENANCE.md) | Boundaries, troubleshooting and remaining work |
+| [Application recipes](docs/RECIPES.md) | Step-by-step examples for common development tasks |
+| [Source documentation audit](docs/SOURCE-DOCUMENTATION.md) | Scope, review procedure and verification evidence |
 
-## Quality checks
+## Development checks
 
 ```sh
 composer style
@@ -60,8 +50,8 @@ composer test
 composer analyse
 ```
 
-Install PHPStan 2.x and Psalm 6.x on PATH for analysis. PHPStan uses `max` and Psalm level 1. CI exercises PHP 8.3, 8.4 and 8.5. See the testing guide for the offline subset.
+PHPStan and Psalm run at maximum standard strictness. Install PHPStan 2.x and Psalm 6.x on PATH for local analysis; CI provisions them automatically. Use [the testing guide](docs/TESTING.md) for offline tests and details.
 
-Claritie does not include an ORM, authentication system, dependency injection container, or application-specific domain services. The `Models/` and `UseCases/` directories are extension points.
+Use only `public/` as the HTTP document root. This is a framework foundation, not a complete CMS, authentication system or ORM.
 
-Licensed under the [MIT License](LICENSE).
+[MIT license](LICENSE).

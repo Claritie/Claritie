@@ -3,96 +3,96 @@
 use App\Core\Bootstrap;
 use App\Core\Dispatcher;
 
-// Normalize potentially untrusted server values into strings before request parsing.
+/** Normalize an untrusted request field before passing it to string operations. */
 function claritieRequestString(mixed $value): string
 {
-    // Preserve strings and replace unexpected types with an empty value for safe downstream rejection.
+    // Accept only string-valued request fields; all other values become an empty string.
 
     return is_string($value) ? $value : '';
 }
 
-// Prevent raw PHP errors from leaking internal details to HTTP clients.
+// Keep exception details out of HTTP response bodies.
 ini_set('display_errors', '0');
 
-// Remember the caller's original output-buffer depth so cleanup affects only this request's buffers.
+// Record caller-owned buffers so cleanup affects only this request's buffers.
 $bufferLevel = ob_get_level();
-// Buffer event output so exceptions and HEAD requests can discard it.
+// Buffer event output until dispatch succeeds or the error boundary discards it.
 ob_start();
 
-// Catch startup, middleware, rendering and handler failures at the HTTP boundary.
+// Protect startup, sessions, routing and response flushing with one error boundary.
 try
 {
-    // Resolve the Composer autoloader in the configured Packages directory.
+    // Resolve Composer's configured Packages autoloader from the project root.
     $autoload = __DIR__.'/Packages/autoload.php';
 
-    // Detect missing dependencies before attempting an include.
+    // Detect a missing dependency installation before requiring its loader.
     if (!is_file($autoload))
     {
-        // Raise a startup error that will be logged and sanitized by the catch block.
+        // Route startup failure through the sanitized error boundary.
 
         throw new RuntimeException('Composer dependencies are missing.');
     }
 
-    // Load first-party and third-party dependencies once.
+    // Register installed dependency and application autoloading once.
     require_once $autoload;
 
-    // Start a session only when one is not already active; report startup failure.
+    // Start a session only when none is active; a failed start is a request failure.
     if (session_status() === PHP_SESSION_NONE && !session_start())
     {
-        // Stop dispatch when session initialization fails.
+        // Prevent dispatch from proceeding with an unusable session.
 
         throw new RuntimeException('Unable to start session.');
     }
 
-    // Initialize Twig before event handlers can render templates.
+    // Initialize the shared Twig renderer before any event can use it.
     Bootstrap::init();
 
-    // Remove the query string before route matching; PHP still exposes query data via $_GET.
+    // Strip the query string so only the URL path participates in dispatch.
     $requestUri = explode('?', claritieRequestString($_SERVER['REQUEST_URI'] ?? ''), 2)[0];
-    // Read the normalized request method from the server environment.
+    // Read the HTTP method as a validated string, or empty when unavailable.
     $method     = claritieRequestString($_SERVER['REQUEST_METHOD'] ?? '');
 
-    // Pass the method and path to the dispatcher; emitted output remains buffered.
+    // Dispatch the request; events emit their body through the active output buffer.
     Dispatcher::handle($method, $requestUri);
 
-    // HEAD responses must carry headers and status without a response body.
+    // HEAD responses must carry status and headers without the response body.
     if (strtoupper($method) === 'HEAD')
     {
-        // Discard all request-created buffers without touching pre-existing buffers.
+        // Discard only buffers opened above the saved level for HEAD.
         while (ob_get_level() > $bufferLevel) ob_end_clean();
     }
-    // For other verbs, send buffered output to the client.
+    // For other verbs, send buffered output after successful dispatch.
     else
     {
-        // Flush request-created buffers from innermost to outermost.
+        // Flush request-owned buffers while preserving caller-owned buffers.
         while (ob_get_level() > $bufferLevel) ob_end_flush();
     }
 }
-// Convert unexpected failures into a sanitized HTTP response.
+// Handle both exceptions and PHP errors at the HTTP boundary.
 catch (Throwable $exception)
 {
-    // Discard partial output, including potentially sensitive data written before the exception.
+    // Discard partial response content before generating the public error response.
     while (ob_get_level() > $bufferLevel) ob_end_clean();
 
-    // Keep diagnostic details in server logs rather than exposing them to the client.
+    // Record internal diagnostic details server-side only.
     error_log((string) $exception);
-    // Mark the failure as an internal server error.
+    // Report a server failure rather than exposing the original exception.
     http_response_code(500);
 
-    // Replace incompatible response headers only if PHP has not sent them.
+    // Remove stale response metadata only if the headers remain writable.
     if (!headers_sent())
     {
-        // Prevent an earlier redirect from overriding the error response.
+        // Clear any redirect prepared by a failed event.
         header_remove('Location');
-        // Remove a stale body length from the failed response.
+        // Clear a stale body length after discarding partial output.
         header_remove('Content-Length');
-        // Declare the sanitized error as UTF-8 plain text.
+        // Send the sanitized error as plain text.
         header('Content-Type: text/plain; charset=UTF-8');
     }
 
-    // Recover the method safely even if startup failed before initial request parsing.
+    // Recover the request method even when initialization failed before dispatch.
     $method = claritieRequestString($_SERVER['REQUEST_METHOD'] ?? '');
 
-    // Emit the generic error body except for HEAD requests.
+    // Suppress the generic error body for HEAD while retaining the 500 status.
     if (strtoupper($method) !== 'HEAD') echo 'Internal server error.';
 }

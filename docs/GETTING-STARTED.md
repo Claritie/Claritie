@@ -1,61 +1,62 @@
 # Getting started
 
-## Requirements
+[Documentation home](README.md)
 
-- PHP 8.3 or later (CI exercises 8.3, 8.4 and 8.5).
-- Composer 2.
-- Working PHP CLI and web SAPI; enabled sessions and a writable session save location.
-- Composer-required PHP extensions, including those checked by Composer. The CI runtime provisions mbstring, ctype and iconv; static analysis also provisions DOM, SimpleXML and tokenizer.
-- For tests, allow process creation, loopback HTTP connections and temporary directory writes.
+## 1. Prerequisites
 
-## Install
-
-From a clean checkout:
+PHP 8.3+ (CI runs 8.3, 8.4 and 8.5), Composer 2, required PHP extensions including iconv, and a shell. The development server needs an available local TCP port.
 
 ```sh
 git clone https://github.com/Claritie/Claritie.git
 cd Claritie
+php -v
 composer install
 php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
-Composer installs Twig and Yosymfony TOML into `Packages/`, not the conventional `vendor/`. Do not edit that generated directory. Commit the lockfile when intentionally upgrading dependencies.
-
-Visit `http://127.0.0.1:8000/Example/Index`. Expect status 200 and a heading reading Hello, Claritie!
+Composer installs dependencies into Packages, not vendor. Open http://127.0.0.1:8000/Example/Index or run:
 
 ```sh
 curl -i http://127.0.0.1:8000/Example/Index
 curl -I http://127.0.0.1:8000/Example/Index
 ```
 
-The HEAD request returns headers without a body. The root path is not a bundled home route: it returns 400.
+The first response renders Hello, Claritie!; HEAD returns headers and no body. A request to / returns 400 because no default route exists.
 
-## Create an event
+## 2. Add an event
 
-Save this as `Events/Greetings/Show.php`:
+Create Events/Hello/Index.php (a hypothetical application event):
 
 ```php
 <?php
 
-namespace App\Events\Greetings;
+namespace App\Events\Hello;
 
-final class Show
+use App\Core\EventInterface\iGet;
+
+final class Index implements iGet
 {
-    // Render a greeting using the decoded positional route argument.
-    public function get(string $name): void
+    /** Render a minimal greeting. */
+    #[\Override]
+    public function get(): void
     {
-        // Escape the untrusted name before interpolating it into HTML.
-        $safeName = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-        echo 'Hello, '.$safeName.'!';
+        echo 'Hello!';
     }
 }
 ```
 
-Request `/Greetings/Show/Ada`. No route registration is required. The directory name must match the namespace and path casing; the event filename is capitalized by the dispatcher.
+Request /Hello/Index. The directory is case-sensitive and the final class segment has its first character uppercased. For a parameterized GET, use a custom method signature instead of iGet, whose method takes no arguments.
 
-Do not implement `iGet` for this required-argument handler: that interface declares a zero-argument GET method. See [routing](ROUTING.md) for all contracts.
+## 3. Add a view or config
 
-## Next steps
+See [Configuration and views](CONFIGURATION-AND-VIEWS.md). The example event already demonstrates rendering. Configuration is opt-in and not automatically loaded by Bootstrap.
 
-Use Twig for real HTML views and keep business logic in application-owned UseCases and Models. Read [middleware](MIDDLEWARE.md) for shared processing and [configuration and views](CONFIGURATION-AND-VIEWS.md) for template setup. Run the checks in [testing](TESTING.md) before committing.
+## 4. Check changes
+
+```sh
+composer style
+composer test
+composer analyse
+```
+
+See [Testing](TESTING.md) for requirements. Stop the local server with Ctrl+C. Do not use the development server for production.

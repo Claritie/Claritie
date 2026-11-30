@@ -1,28 +1,31 @@
-# Documentation index
+# Claritie documentation
 
-Read in order for a first implementation, or jump to the reference you need. These documents describe the implementation in the repository, not a planned feature set.
+[Repository home](../README.md)
 
-| If you want to... | Read |
+Claritie routes an HTTP method and URL path to an event class. The framework intentionally stays small: it handles bootstrapping, routing, middleware, configuration and view rendering without imposing persistence or application architecture.
+
+## Choose a reading path
+
+| I want to… | Read in this order |
 | --- | --- |
-| Install and run Claritie | [Getting started](GETTING-STARTED.md) |
-| Understand where each component belongs | [Architecture](ARCHITECTURE.md) |
-| Implement an HTTP endpoint | [Routing and events](ROUTING.md) |
-| Add cross-cutting request processing | [Middleware](MIDDLEWARE.md) |
-| Read configuration or render HTML | [Configuration and views](CONFIGURATION-AND-VIEWS.md) |
-| Look up a specific method | [API reference](API-REFERENCE.md) |
-| Deploy safely | [Deployment and security](DEPLOYMENT.md) |
-| Run or extend the test suite | [Testing and quality](TESTING.md) |
-| Diagnose an unexpected response | [Troubleshooting](TROUBLESHOOTING.md) |
-| Modify source code consistently | [PHP style](PHP-STYLE.md) |
-| Understand past design changes | [Framework completion review](REVIEW.md) |
+| Run a local application | [Getting started](GETTING-STARTED.md), [Routing](ROUTING.md) |
+| Write new functionality | [Architecture](ARCHITECTURE.md), [Routing](ROUTING.md), [Middleware](MIDDLEWARE.md), [Configuration and views](CONFIGURATION-AND-VIEWS.md) |
+| Build a concrete application feature | [Application recipes](RECIPES.md) |
+| Understand implementation internals | [Architecture](ARCHITECTURE.md), [API reference](API.md) |
+| Review source annotation coverage | [Source documentation audit](SOURCE-DOCUMENTATION.md) |
+| Contribute safely | [PHP style](PHP-STYLE.md), [Testing](TESTING.md), [Maintenance](MAINTENANCE.md) |
+| Deploy an application | [Deployment and security](DEPLOYMENT.md), [Maintenance](MAINTENANCE.md) |
 
-## Suggested learning path
+## Terminology
 
-1. Run the bundled example.
-2. Create an event with a route parameter.
-3. Add a pre middleware and trace its execution.
-4. Render a Twig view with TOML-backed configuration.
-5. Run style, tests and static analysis.
-6. Configure a production document root.
+- **Event:** a PHP class under Events with a public instance method for an HTTP verb.
+- **Dispatcher:** validates the route, resolves the event and invokes its handler.
+- **Middleware:** a continuation-based handler around the event or its result.
+- **Front controller:** the single HTTP entry point, responsible for startup, output and exception handling.
+- **View:** a Twig template under Views.
+- **Configuration:** a TOML table explicitly loaded through Config.
+- **Use case / model:** application-owned extension folders; no implementation is supplied.
 
-The source is intentionally annotated with explanations of methods, conditions, assignments, return values and exceptions. Code and tests are the authority if a historical review differs from the current guides.
+## Reading conventions
+
+Examples marked hypothetical must be created by the application; only Example/Index is bundled. Commands assume the repository root unless stated otherwise. The reference describes the current implementation rather than promising features that are not present.

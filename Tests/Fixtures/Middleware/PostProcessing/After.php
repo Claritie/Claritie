@@ -4,16 +4,16 @@ namespace App\Middleware\PostProcessing;
 
 use App\Core\Middleware\MiddlewareInterface;
 
-// Provide a post-processing fixture that records its position after the event.
+// Mark post-processing execution in the fixture trace.
 class After implements MiddlewareInterface
 {
-    // Record the post stage and forward the existing request to its terminal continuation.
+    /** Record the post stage and forward the request to its continuation. */
     #[\Override]
     public function handle(array $request, callable $next): mixed
     {
-        // Record the post marker for ordering assertions.
+        // Append the post-processing marker after event execution.
         $GLOBALS['claritieTrace'][] = 'post';
-        // Propagate the event result without changing it.
+        // Propagate the event result through the post-processing layer.
 
         return $next($request);
     }

@@ -1,40 +1,40 @@
 <?php
 
-// Register a fallback loader for first-party classes when Composer is not handling them.
+// Register an App-only fallback loader for isolated use without Composer.
 spl_autoload_register(function (string $class): void
 {
-    // Restrict this loader to the application's namespace so third-party loaders can handle their own classes.
+    // Restrict lookup to the application's PSR-4 namespace.
     $prefix = 'App\\';
-    // Anchor class lookup to the repository rather than the process working directory.
+    // Anchor class paths to the project root, independent of the working directory.
     $baseDir = __DIR__.'/../';
 
-    // Compute the prefix length once for both the namespace check and removal.
+    // Compute the prefix length once for both comparison and stripping.
     $len = strlen($prefix);
-    // Ignore names outside App; another registered autoloader may resolve them.
+    // Ignore third-party class names so other registered loaders can resolve them.
     if (strncmp($prefix, $class, $len) !== 0)
     {
-        // Leave unrelated classes untouched.
+        // Leave this class to another autoloader.
 
         return;
     }
 
-    // Remove App's namespace prefix to obtain the repository-relative class name.
+    // Remove App's namespace prefix to obtain the relative file name.
     $relativeClass = substr($class, $len);
-    // Require valid PHP identifier segments to prevent traversal and malformed paths.
+    // Reject invalid namespace segments before constructing a filesystem path.
     if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*(?:\\\\[a-zA-Z_][a-zA-Z0-9_]*)*$/D', $relativeClass))
     {
-        // Do not attempt filesystem lookup for an invalid class name.
+        // Do not load a path derived from an invalid class name.
 
         return;
     }
 
-    // Translate namespace separators into path separators and append the PHP extension.
+    // Translate namespace separators into a PHP path under the project root.
     $file = $baseDir.str_replace('\\', '/', $relativeClass).'.php';
 
     // Load only an existing regular file; missing classes remain unresolved.
     if (is_file($file))
     {
-        // Avoid redeclaration if the class file was already included.
+        // Avoid evaluating a class file twice.
         require_once $file;
     }
 });

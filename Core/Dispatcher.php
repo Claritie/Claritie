@@ -7,295 +7,311 @@ use App\Core\Middleware\Pipeline;
 use ReflectionClass;
 use ReflectionMethod;
 
-// Resolve validated HTTP paths to event classes and execute their handlers.
-/** @api */
+/**
+ * Resolve file-based events, validate HTTP methods and dispatch through middleware.
+ *
+ * @api
+ */
 class Dispatcher
 {
-    // Whitelist the HTTP verbs that may select event methods; arbitrary helpers are never dispatch targets.
+    // Limit HTTP dispatch to explicitly supported verbs; arbitrary helper names are never routes.
     private const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
-    // Dispatch a request, emit HTTP errors when needed and propagate the middleware or event result.
+    /** Resolve and execute an HTTP event through middleware, or emit a sanitized failure. */
     public static function handle(mixed $method, mixed $uri): mixed
     {
-        // Reset the status so repeated dispatches cannot inherit an earlier error.
+        // Reset status for each dispatch, including repeated calls in one process.
         http_response_code(200);
 
-        // Validate and decode route segments before performing any filesystem lookup.
+        // Validate and decode the URL path before performing filesystem lookup.
         $parts = self::parseRoute($uri);
 
-        // Stop malformed routes before resolving classes or middleware.
+        // Stop malformed routes before any event lookup or middleware execution.
         if ($parts === null)
         {
-            // Emit the client error and end dispatch without invoking application code.
+            // Emit a bad-request response for an invalid path.
 
             return self::error(400, 'Invalid route.');
         }
 
-        // Find the longest existing event prefix and separate its positional arguments.
+        // Resolve the longest matching event path and its remaining arguments.
         $route = self::findEvent($parts);
 
-        // An otherwise valid path with no matching event is a missing resource.
+        // A valid path without a matching event file is a missing resource.
         if ($route === null)
         {
-            // Report the missing route without exposing candidate filesystem paths.
+            // Report the missing resource without exposing the filesystem.
 
             return self::error(404, 'Not found.');
         }
 
-        // Unpack the resolved class name and the remaining decoded path segments.
+        // Separate the fully qualified event name from decoded positional route arguments.
         [$fqcn, $parameters] = $route;
 
-        // Reject missing or non-instantiable classes even when the expected file exists.
+        // Check the loaded class exists and is concrete before attempting construction.
         if (!class_exists($fqcn) || !(new ReflectionClass($fqcn))->isInstantiable())
         {
-            // Treat a broken event declaration as a server error, not a missing route.
+            // Report an invalid event implementation without disclosing its internals.
 
             return self::error(500, 'Internal server error.');
         }
 
-        // Normalize only string verbs; non-string input must not select a handler.
+        // Normalize string HTTP verbs to uppercase; non-string input cannot match the allowlist.
         $method        = is_string($method) ? strtoupper($method) : '';
-        // Resolve a public instance method using explicit verb, HEAD and generic fallback rules.
+        // Resolve the approved event method, HEAD fallback or generic handler.
         $handlerMethod = self::findMethod($fqcn, $method);
 
-        // Reject unsupported verbs before running middleware.
+        // A known event without a supported method must respond with method not allowed.
         if ($handlerMethod === null)
         {
-            // Compute the Allow header from the same resolver so advertised methods match dispatch behavior.
+            // Compute permitted verbs using the same resolution rules as actual dispatch.
             $allowed = array_filter(self::METHODS, fn (string $verb): bool => self::findMethod($fqcn, $verb) !== null);
 
-            // Only send headers while PHP can still modify them.
+            // Advertise supported methods only while response headers can still be changed.
             if (!headers_sent()) header('Allow: '.implode(', ', $allowed));
-            // Emit the method error and terminate before event construction.
+            // Reject unsupported methods before middleware or event execution.
 
             return self::error(405, 'Method not allowed.');
         }
 
-        // Package the normalized method, original URI and decoded parameters for middleware.
+        // Package the normalized request and decoded arguments for middleware.
         $request = [
+            // Expose the normalized method to middleware.
             'method'     => $method,
+            // Preserve the original validated route path for middleware.
             'uri'        => $uri,
+            // Allow middleware to inspect or rewrite positional arguments.
             'parameters' => $parameters,
         ];
 
-        // Create a pipeline for the pre-event and post-event stages of this request.
+        // Create a fresh middleware pipeline for this dispatch.
         $pipeline = new Pipeline();
-        // Run the pipeline and return its final value; the callback executes only when pre middleware continues.
+        // Run the selected event through middleware and return the resulting value to direct callers.
 
         return $pipeline->process($request, function (array $request) use ($fqcn, $handlerMethod): mixed
         {
-            // Read parameters after middleware has had a chance to rewrite them.
+            // Read arguments after pre-processing, allowing middleware to replace them.
             $parameters = $request['parameters'] ?? null;
 
-            // Reject middleware output that cannot be passed as a positional argument list.
+            // Reject malformed or absent middleware-provided parameter collections.
             if (!is_array($parameters))
             {
-                // Stop invalid parameter data before reflection or construction.
+                // Report invalid middleware-provided arguments as a bad request.
 
                 return self::error(400, 'Invalid route parameters.');
             }
 
-            // Inspect the selected method's signature to validate the number of supplied arguments.
+            // Inspect the selected method's parameter contract before invoking it.
             $reflection = new ReflectionMethod($fqcn, $handlerMethod);
-            // Count the potentially rewritten arguments once for the arity checks.
+            // Count the rewritten arguments to check both lower and upper arity limits.
             $count      = count($parameters);
 
-            // Reject too few required arguments or too many arguments for a non-variadic handler.
+            // Reject too few required arguments or surplus arguments on a non-variadic handler.
             if ($count < $reflection->getNumberOfRequiredParameters() ||
                 (!$reflection->isVariadic() && $count > $reflection->getNumberOfParameters()))
             {
-                // Report arity mismatch as a client error rather than invoking an incompatible method.
+                // Report invalid argument counts without invoking the event.
 
                 return self::error(400, 'Invalid route parameters.');
             }
 
-            // Instantiate the already validated class only after request and arity checks pass.
+            // Construct the previously validated event class only when dispatch reaches it.
             $instance = (new ReflectionClass($fqcn))->newInstance();
-            // Invoke with reindexed positional arguments and propagate the handler's result.
+            // Invoke the validated method with positional arguments, preserving its result.
 
             return $reflection->invokeArgs($instance, array_values($parameters));
         });
     }
 
-    // Parse a path into decoded safe segments, or return null if it is malformed.
-    /** @return list<string>|null */
+    /**
+     * Validate and decode an incoming path without allowing filesystem traversal.
+     *
+     * @return list<string>|null
+     */
     private static function parseRoute(mixed $uri): ?array
     {
-        // Reject values that cannot be interpreted as URL paths.
+        // Reject invalid input types before calling string functions.
         if (!is_string($uri))
         {
-            // Indicate that no valid path can be parsed.
+            // Signal a malformed route to the caller.
 
             return null;
         }
 
-        // Require a single leading slash to reject relative and authority-like paths.
+        // Require one leading slash and reject network-path-style input.
         if (!str_starts_with($uri, '/') || str_starts_with($uri, '//'))
         {
-            // Signal a malformed path before splitting it.
+            // Signal an invalid route prefix.
 
             return null;
         }
 
-        // Trim outer separators and split the path without discarding empty internal segments.
+        // Split the trimmed path into segments while preserving internal empty segments for validation.
         $parts = explode('/', trim($uri, '/'));
 
-        // Require at least one event directory and an event name.
+        // Require at least an event directory and class segment.
         if (count($parts) < 2)
         {
-            // Reject a root or single-segment path.
+            // Signal that the route is too short to identify an event.
 
             return null;
         }
 
-        // Validate and decode each segment in place so the same list becomes the result.
+        // Decode and validate each segment in place so argument values remain in order.
         foreach ($parts as &$part)
         {
-            // Reject incomplete or invalid percent escapes before URL decoding.
+            // Reject malformed percent escapes before URL decoding.
             if (preg_match('/%(?![0-9a-fA-F]{2})/', $part))
             {
-                // Reject the entire path if a single segment has malformed encoding.
+                // Signal invalid URL encoding.
 
                 return null;
             }
 
-            // Decode exactly once; preserve literal plus signs rather than treating them as form spaces.
+            // Decode exactly once; a literal plus sign stays a plus sign.
             $part = rawurldecode($part);
 
-            // Reject empty segments, dot traversal, decoded separators and control characters.
+            // Reject empty segments, traversal, separators and ASCII control characters after decoding.
             if ($part === '' || $part === '.' || $part === '..' || str_contains($part, '/') ||
                 str_contains($part, '\\') || preg_match('/[\x00-\x1f\x7f]/', $part))
             {
-                // Reject unsafe segments before they can become paths or handler arguments.
+                // Signal an unsafe decoded route segment.
 
                 return null;
             }
         }
-        // Break the foreach reference so later assignments cannot mutate the final segment accidentally.
+        // Release the foreach reference to avoid accidentally overwriting the final segment later.
         unset($part);
-        // Return the fully validated, decoded segment list.
+        // Return the ordered, validated and decoded segments.
 
         return $parts;
     }
 
     /**
+     * Resolve the longest existing event file and treat the remaining segments as arguments.
+     *
      * @param list<string> $parts
      * @return array{string, list<string>}|null
      */
-    // Search for an event file from longest route prefix to shortest, preserving remaining parameters.
     private static function findEvent(array $parts): ?array
     {
-        // Try the most specific possible event first and stop at the two-segment minimum.
+        // Try longest candidate paths first, shortening until a directory/class pair remains.
         for ($length = count($parts); $length >= 2; $length--)
         {
-            // Extract this candidate prefix without changing the original parameter list.
+            // Extract the current candidate event path, excluding potential trailing arguments.
             $route = array_slice($parts, 0, $length);
 
-            // Only permit PHP identifier segments in the candidate class path; arbitrary values remain possible arguments.
+            // Skip a candidate if any segment fails the PHP-identifier predicate; try a shorter route.
             if (array_filter($route, fn (string $part): bool => !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $part))) continue;
 
-            // Separate the event filename from its enclosing namespace directories.
+            // Remove the last candidate segment because it represents the event class.
             $last = array_pop($route);
 
-            // Guard against an empty candidate before capitalizing its final segment.
+            // Skip an empty candidate defensively before converting the class name.
             if ($last === null) continue;
 
-            // Capitalize the event's first letter to match the project's filename convention.
+            // Uppercase the first character to match the event filename convention.
             $eventClassName = ucfirst($last);
-            // Build the event directory relative to the application root.
+            // Join directory segments below the Events extension root.
             $eventPath      = 'Events/'.implode('/', $route);
-            // Resolve the full candidate file path independently of the working directory.
+            // Anchor the event filename to the project rather than the current directory.
             $fullPath       = __DIR__."/../$eventPath/$eventClassName.php";
 
-            // Continue with a shorter prefix if the candidate is not an existing file.
+            // Try a shorter candidate if the current file does not exist.
             if (!is_file($fullPath)) continue;
 
-            // Convert directory separators into namespace separators to form the expected class name.
+            // Convert the event path into its expected App namespace.
             $fqcn = 'App\\'.str_replace('/', '\\', $eventPath).'\\'.$eventClassName;
 
-            // Load the event declaration once; the caller will verify its class and instantiability.
+            // Load the matched event file before checking its declared class.
             require_once $fullPath;
-            // Return the first matching event and all trailing route segments as arguments.
+            // Return the resolved class name together with the trailing route arguments.
 
             return [$fqcn, array_slice($parts, $length)];
         }
-        // No candidate file matched; let the caller generate a 404.
+        // Signal that no candidate event file matched.
 
         return null;
     }
 
-    // Resolve the handler name for a supported HTTP verb, or null when no handler is available.
-    /** @param class-string $class */
+    /**
+     * Choose a permitted verb-specific method, HEAD fallback, or generic event handler.
+     *
+     * @param class-string $class
+     */
     private static function findMethod(string $class, string $method): ?string
     {
-        // Reject verbs not explicitly allowed, regardless of available class methods.
+        // Reject methods outside the HTTP verb allowlist even when a similarly named method exists.
         if (!in_array($method, self::METHODS, true))
         {
-            // Do not expose an arbitrary method name.
+            // Signal an unsupported HTTP verb.
 
             return null;
         }
 
-        // Map the normalized HTTP verb to its conventional lowercase method name.
+        // Map the normalized HTTP verb to the lowercase PHP handler name.
         $candidate = strtolower($method);
 
-        // Prefer an explicitly implemented verb-specific public instance method.
+        // Prefer an explicit public instance method for the requested verb.
         if (self::isEventMethod($class, $candidate))
         {
-            // Use the exact method selected by the HTTP verb.
+            // Select the verb-specific handler.
 
             return $candidate;
         }
-        // Use GET for HEAD only when no explicit HEAD handler was selected.
+        // Allow HEAD to reuse GET when no explicit HEAD handler exists.
         if ($method === 'HEAD' && self::isEventMethod($class, 'get'))
         {
-            // Let the front controller suppress the GET response body for HEAD.
+            // Select GET as the HEAD fallback; the front controller removes the body.
 
             return 'get';
         }
-        // Allow a generic handler only for classes that intentionally implement iHandle.
+        // Allow generic fallback only for events declaring the iHandle contract.
         if (is_subclass_of($class, iHandle::class) && self::isEventMethod($class, 'handle'))
         {
-            // Select the declared generic fallback for this supported verb.
+            // Select the generic variadic event handler.
 
             return 'handle';
         }
-        // No permitted handler is available for this method.
+        // Signal that the event has no permitted handler for this verb.
 
         return null;
     }
 
-    // Determine whether a named method is an eligible public instance handler.
-    /** @param class-string $class */
+    /**
+     * Check that a named handler is a public, non-static instance method.
+     *
+     * @param class-string $class
+     */
     private static function isEventMethod(string $class, string $method): bool
     {
-        // Reject missing methods without constructing reflection metadata.
+        // Avoid reflection on a method that does not exist.
         if (!method_exists($class, $method))
         {
-            // A nonexistent method cannot be dispatched.
+            // Reject the absent method.
 
             return false;
         }
 
-        // Inspect visibility and static status without executing the method.
+        // Inspect visibility and staticness rather than trusting a method name.
         $reflection = new ReflectionMethod($class, $method);
-        // Only public non-static methods may be called as HTTP handlers.
+        // Accept only public instance methods; private and static helpers are excluded.
 
         return $reflection->isPublic() && !$reflection->isStatic();
     }
 
-    // Emit a sanitized plain-text HTTP error and return null to end dispatch.
+    /** Emit a sanitized plain-text HTTP error and return no event result. */
     private static function error(int $code, string $message): null
     {
-        // Set the HTTP status independently of the error message body.
+        // Set the supplied HTTP failure status before emitting the public message.
         http_response_code($code);
 
-        // Declare plain text only when response headers remain writable.
+        // Set a safe plain-text response type when headers remain writable.
         if (!headers_sent()) header('Content-Type: text/plain; charset=UTF-8');
 
-        // Send the caller-supplied safe message rather than an exception or internal path.
+        // Emit the sanitized public error message, not internal exception data.
         echo $message;
-        // Give middleware and callers a consistent no-result value for dispatch errors.
+        // Return no application result for a failed dispatch.
 
         return null;
     }

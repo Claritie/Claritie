@@ -9,7 +9,7 @@ use App\Core\Middleware\AbstractMiddleware;
 use App\Core\Middleware\MiddlewareInterface;
 use App\Core\Middleware\Pipeline;
 
-// Verify the fallback loader resolves valid classes and leaves invalid or foreign names alone.
+// Regression scenario: Autoloader resolves framework classes and interfaces.
 test('Autoloader resolves framework classes and interfaces', function ()
 {
     same(true, class_exists(Pipeline::class));
@@ -22,44 +22,39 @@ test('Autoloader resolves framework classes and interfaces', function ()
     same(false, class_exists('App\\..\\Core\\Dispatcher'));
 });
 
-// Guard the original event contracts against accidental signature changes.
+// Regression scenario: Event interfaces retain public void and variadic contracts.
 test('Event interfaces retain public void and variadic contracts', function ()
 {
-    // Inspect every event interface using its expected method name.
+    // Check each public event contract with reflection instead of relying on source text.
     foreach ([iGet::class => 'get', iPost::class => 'post', iHandle::class => 'handle'] as $interface => $method)
     {
-        // Read method metadata without constructing an event.
+        // Inspect the declared method signature for the current interface.
         $reflection = new ReflectionMethod($interface, $method);
         same(true, $reflection->isPublic());
         same('void', (string) $reflection->getReturnType());
-        // Only POST and generic handlers accept variadic route parameters.
         same($method !== 'get', $reflection->isVariadic());
     }
 });
 
-// Exercise recursive discovery, sort order and working-directory independence.
+// Regression scenario: Middleware scanning is recursive, ordered and independent of cwd.
 test('Middleware scanning is recursive, ordered and independent of cwd', function () use ($sandbox)
 {
-    // Save the original working directory for restoration after the test.
+    // Save the working directory so the test can restore it after deliberately changing it.
     $cwd = getcwd();
-    // Create a hidden PHP file that the scanner must ignore.
     file_put_contents($sandbox.'/Middleware/PreProcessing/.Hidden.php', '<?php');
-    // Create a non-PHP file that must not become a middleware class.
     file_put_contents($sandbox.'/Middleware/PreProcessing/ignore.txt', 'ignore');
-    // Use a directory with a PHP-looking name to test filesystem type checks.
     mkdir($sandbox.'/Middleware/PreProcessing/Empty.php');
-    // Move outside the repository to prove discovery uses source-relative paths.
     chdir(sys_get_temp_dir());
 
-    // Ensure all temporary entries and the working directory are restored.
+    // Run discovery in an unrelated working directory without leaving fixture changes behind.
     try
     {
-        // Construct the real discovery consumer to inspect both stage lists.
+        // Exercise the actual discovery traits through their production consumer.
         $pipeline = new Pipeline();
         same(['App\\Middleware\\PreProcessing\\ZFirst', 'App\\Middleware\\PreProcessing\\AGroup\\Inner'], $pipeline->preMiddleware());
         same(['App\\Middleware\\PostProcessing\\After'], $pipeline->postMiddleware());
     }
-    // Undo test-only filesystem and process changes even after a failure.
+    // Restore the working directory and remove all temporary discovery fixtures.
     finally
     {
         chdir($cwd);
@@ -69,18 +64,18 @@ test('Middleware scanning is recursive, ordered and independent of cwd', functio
     }
 });
 
-// Confirm a nonexistent scan path does not discard an existing accumulator.
+// Regression scenario: Missing middleware directory returns the supplied list.
 test('Missing middleware directory returns the supplied list', function ()
 {
-    // Expose the private trait scanner through a minimal anonymous test adapter.
+    // Expose the private discovery helper through an isolated anonymous test class.
     $scanner = new class
     {
         use AbstractMiddleware;
 
-        // Request a known missing directory with a prepopulated class list.
+        /** Expose the missing-directory discovery scenario without changing production visibility. */
         public function scan(): array
         {
-            // Return the scan result for the accumulator assertion.
+            // Verify that a missing directory leaves an existing accumulator untouched.
 
             return $this->scanDirectory('/DoesNotExist', 'App\\', ['existing']);
         }
@@ -88,17 +83,17 @@ test('Missing middleware directory returns the supplied list', function ()
     same(['existing'], $scanner->scan());
 });
 
-// Verify request mutation, stage order and propagation of the event's return value.
+// Regression scenario: Pipeline passes request changes and preserves handler result.
 test('Pipeline passes request changes and preserves handler result', function ()
 {
-    // Reset the trace so this case observes only its own pipeline execution.
+    // Clear prior middleware execution history.
     $GLOBALS['claritieTrace'] = [];
-    // Capture the pipeline result using a handler that records execution and echoes the rewritten data as a value.
+    // Run the actual pipeline and capture its returned value after middleware rewrites the request.
     $result = (new Pipeline())->process(['parameters' => ['rewrite']], function ($request)
     {
-        // Mark the point at which the event callback runs.
+        // Record the terminal handler's position in the middleware trace.
         $GLOBALS['claritieTrace'][] = 'handler';
-        // Return the modified parameters to verify result propagation.
+        // Return the rewritten parameters to verify the pipeline preserves the handler result.
 
         return $request['parameters'];
     });
@@ -106,25 +101,22 @@ test('Pipeline passes request changes and preserves handler result', function ()
     same(['pre first', 'pre nested', 'handler', 'post', 'pre first return'], $GLOBALS['claritieTrace']);
 });
 
-// Confirm absent middleware directories behave as empty chains.
+// Regression scenario: Pipeline works when neither middleware directory exists.
 test('Pipeline works when neither middleware directory exists', function () use ($sandbox)
 {
-    // Locate the fixture pre-processing directory so it can be temporarily hidden.
+    // Locate the pre-processing fixture directory for temporary removal.
     $pre = $sandbox.'/Middleware/PreProcessing';
-    // Locate the corresponding post-processing directory.
+    // Locate the post-processing fixture directory for temporary removal.
     $post = $sandbox.'/Middleware/PostProcessing';
-    // Temporarily remove pre middleware from discovery without deleting fixtures.
     rename($pre, $pre.'.disabled');
-    // Temporarily remove post middleware from discovery as well.
     rename($post, $post.'.disabled');
 
-    // Run the bare handler while ensuring the original directory names are restored.
+    // Exercise the pipeline with both optional directories absent.
     try
     {
-        // Use a constant terminal response to check empty-chain behavior; neither arrow needs the request.
         same('response', (new Pipeline())->process(['parameters' => []], fn ($request) => 'response'));
     }
-    // Restore both fixture stages for subsequent cases.
+    // Restore both directories so other tests see the original fixtures.
     finally
     {
         rename($pre.'.disabled', $pre);
@@ -132,28 +124,26 @@ test('Pipeline works when neither middleware directory exists', function () use 
     }
 });
 
-// Prove discovery alone is insufficient: middleware must implement the interface.
+// Regression scenario: Pipeline rejects an invalid middleware class.
 test('Pipeline rejects an invalid middleware class', function () use ($sandbox)
 {
-    // Choose a filename that sorts first so the invalid class is reached immediately.
+    // Choose a PHP filename that will be discovered before the ordinary middleware.
     $file = $sandbox.'/Middleware/PreProcessing/ZZInvalid.php';
-    // Write a deliberately invalid middleware class only inside the sandbox.
     file_put_contents($file, '<?php namespace App\\Middleware\\PreProcessing; class ZZInvalid {}');
 
-    // Assert rejection while guaranteeing removal of the temporary class file.
+    // Assert that discovery of a nonconforming class fails at invocation.
     try
     {
-        // Expect the contract check to fail before the no-op terminal callback executes.
         throws(RuntimeException::class, fn () => (new Pipeline())->process(['parameters' => []], fn ($request) => null));
     }
-    // Remove the invalid fixture to avoid contaminating later tests.
+    // Remove the intentionally invalid middleware fixture.
     finally
     {
         unlink($file);
     }
 });
 
-// Verify lookup before loading and validation of unreadable/non-file paths.
+// Regression scenario: Config default is available before load and rejects missing files.
 test('Config default is available before load and rejects missing files', function () use ($sandbox)
 {
     same('fallback', Config::get('absent', 'fallback'));
@@ -162,41 +152,36 @@ test('Config default is available before load and rejects missing files', functi
     throws(InvalidArgumentException::class, fn () => Config::load($sandbox));
 });
 
-// Skip only tests requiring real Composer packages when offline mode was requested.
+// Run the real TOML and Twig cases only after Composer dependencies have been loaded.
 if (!$coreOnly)
 {
-    // Verify actual TOML parsing, reloads, falsey values and atomic replacement after parse failure.
+    // Regression scenario: Config parses real TOML and reloads a changed or different file.
     test('Config parses real TOML and reloads a changed or different file', function () use ($sandbox)
     {
-        // Allocate a temporary configuration file for reload and invalid-input scenarios.
+        // Use a temporary TOML file to verify reload behavior and parse-failure atomicity.
         $file = $sandbox.'/Configurations/test.toml';
         same(['name' => 'Claritie', 'application' => ['production' => false]], Config::load($sandbox.'/Configurations/example.toml'));
         same('Claritie', Config::get('name'));
         same(['production' => false], Config::get('application'));
-        // Use zero to verify the default is not substituted for a legitimate falsey value.
         file_put_contents($file, "value = 0\n");
         same(['value' => 0], Config::load($file));
         same(0, Config::get('value', 99));
         same(null, Config::get('name'));
-        // Change the same file to ensure reloads are not stuck on cached data.
         file_put_contents($file, "value = 2\n");
         same(['value' => 2], Config::load($file));
-        // Supply malformed TOML to prove a failed load preserves the last good configuration.
         file_put_contents($file, "[broken\n");
         throws(Throwable::class, fn () => Config::load($file));
         same(2, Config::get('value'));
     });
 
-    // Test the real Twig environment, default escaping and caller option precedence.
+    // Regression scenario: Bootstrap renders and escapes Twig values and honors options.
     test('Bootstrap renders and escapes Twig values and honors options', function ()
     {
         Bootstrap::init();
         same('&lt;b&gt;'."\n", Bootstrap::$twig->render('escape.html.twig', ['value' => '<b>']));
         same(false, Bootstrap::$twig->getCache());
-        // Enable strict variables so a missing template value causes an error.
         Bootstrap::init(['strict_variables' => true]);
         throws(Twig\Error\RuntimeError::class, fn () => Bootstrap::$twig->render('escape.html.twig'));
-        // Restore default Twig options for subsequent tests.
         Bootstrap::init();
     });
 }

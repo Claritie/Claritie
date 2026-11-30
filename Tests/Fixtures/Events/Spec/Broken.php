@@ -2,7 +2,7 @@
 
 namespace App\Events\Spec;
 
-// Deliberately mismatch the filename and class name to exercise missing-class error handling.
+// Deliberately mismatched class name: the dispatcher must reject Broken.php when App\\Events\\Spec\\Broken is not defined.
 class DifferentClass
 {
 }

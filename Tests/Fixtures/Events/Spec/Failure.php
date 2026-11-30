@@ -2,15 +2,15 @@
 
 namespace App\Events\Spec;
 
-// Simulate an event that fails after producing partial output.
+// Exercise the HTTP boundary's handling of an event that emits partial output and then fails.
 class Failure
 {
-    // Exercise the exception boundary and output-buffer cleanup.
+    /** Emit sensitive partial output and throw so the front controller must discard the buffer. */
     public function get(): void
     {
-        // Write a recognizable body fragment that must never appear in the sanitized response.
+        // Simulate an event that has already started writing a body.
         echo 'partial sensitive output';
-        // Raise a private diagnostic that should be logged but not returned to the client.
+        // Trigger a server failure whose internal message must never reach the client.
 
         throw new \RuntimeException('private exception');
     }
