@@ -5,6 +5,7 @@ namespace App\Events\Example;
 use App\Core\Bootstrap;
 use App\Core\EventInterface\iGet;
 
+/** Bundled example event demonstrating the Twig rendering workflow. */
 final class Index implements iGet
 {
     /** Serve the example page through the shared Twig renderer. */

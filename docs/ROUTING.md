@@ -32,6 +32,32 @@ Private, static, magic and unrelated helper methods are not exposed. The dispatc
 
 Events can instead define custom handler signatures; optional arguments and variadics are supported. Construction uses a zero-argument constructor, and invocation uses positional arguments. Use application validation for domain-specific types and values.
 
+## Example: a parameterized event
+
+Create Events/Orders/Show.php for a hypothetical order lookup. This handler does not implement iGet because it requires a positional argument.
+
+```php
+<?php
+
+namespace App\Events\Orders;
+
+final class Show
+{
+    /** Demonstrate a required route argument and a JSON response. */
+    public function get(string $id): void
+    {
+        // Use the example identifier to show how route values reach event methods.
+        $order = ['id' => $id];
+
+        // Set the response type explicitly because dispatch does not serialize results.
+        header('Content-Type: application/json');
+        echo json_encode($order, JSON_THROW_ON_ERROR);
+    }
+}
+```
+
+A GET to /Orders/Show/42 emits a JSON object with the string identifier 42. A missing argument yields 400 before the handler executes. This example does not retrieve a database record or authorize access; real application code must do both where appropriate.
+
 ## Path validation and arguments
 
 The path must be a string starting with one slash, with at least two segments. Leading/trailing slashes are trimmed; internal empty segments are rejected. Percent escapes must be well formed; segments are decoded once with rawurldecode, which preserves literal plus signs. Empty segments, dot/dot-dot segments, decoded slash/backslash and ASCII control characters are rejected. Middleware can rewrite the parameter array; reflection checks required argument count and the maximum for non-variadic handlers.

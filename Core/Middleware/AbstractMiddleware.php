@@ -2,6 +2,7 @@
 
 namespace App\Core\Middleware;
 
+/** Shared filesystem discovery helpers for both middleware stages. */
 trait AbstractMiddleware
 {
     /**

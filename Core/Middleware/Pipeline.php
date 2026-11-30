@@ -4,7 +4,11 @@ namespace App\Core\Middleware;
 
 use RuntimeException;
 
-/** @api */
+/**
+ * Compose middleware into ordered continuations around the selected event handler.
+ *
+ * @api
+ */
 class Pipeline
 {
     // Compose the two discovery traits into the pipeline.

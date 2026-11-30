@@ -7,7 +7,11 @@ use App\Core\Middleware\Pipeline;
 use ReflectionClass;
 use ReflectionMethod;
 
-/** @api */
+/**
+ * Resolve file-based events, validate HTTP methods and dispatch through middleware.
+ *
+ * @api
+ */
 class Dispatcher
 {
     // Limit HTTP dispatch to explicitly supported verbs; arbitrary helper names are never routes.
@@ -197,7 +201,7 @@ class Dispatcher
             // Extract the current candidate event path, excluding potential trailing arguments.
             $route = array_slice($parts, 0, $length);
 
-            // Only PHP-identifier segments may participate in class and directory lookup.
+            // Skip a candidate if any segment fails the PHP-identifier predicate; try a shorter route.
             if (array_filter($route, fn (string $part): bool => !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $part))) continue;
 
             // Remove the last candidate segment because it represents the event class.

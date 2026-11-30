@@ -5,7 +5,11 @@ namespace App\Core;
 use Yosymfony\Toml\Toml;
 use InvalidArgumentException;
 
-/** @api */
+/**
+ * Hold the last successfully loaded TOML configuration table.
+ *
+ * @api
+ */
 class Config
 {
     // Start with an empty store so reads before loading can fall back safely.
@@ -29,7 +33,7 @@ class Config
 
         // The locked TOML parser predates PHP 8.4's explicit nullable type requirement.
         // Ignore only that upstream compatibility notice, not parsing errors.
-        // Capture the caller's error handler without leaving the temporary probe installed.
+        // Capture the caller's error handler; the temporary probe delegates any notice to PHP.
         $previousHandler = set_error_handler(static fn (): bool => false);
         // Undo the temporary handler before registering the compatibility wrapper.
         restore_error_handler();

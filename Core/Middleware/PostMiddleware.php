@@ -2,8 +2,10 @@
 
 namespace App\Core\Middleware;
 
+/** Discover the post-processing stage independently of event execution. */
 trait PostMiddleware
 {
+    // Reuse the shared recursive discovery rules.
     use AbstractMiddleware;
 
     /**

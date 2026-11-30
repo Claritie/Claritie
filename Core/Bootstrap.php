@@ -5,7 +5,11 @@ namespace App\Core;
 use Twig\Loader\FilesystemLoader;
 use Twig\Environment;
 
-/** @api */
+/**
+ * Own the shared view renderer and its initialization options.
+ *
+ * @api
+ */
 class Bootstrap
 {
     // Store the initialized Twig environment for event handlers to share.

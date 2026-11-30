@@ -2,6 +2,7 @@
 
 namespace App\Core\Middleware;
 
+/** Contract shared by all middleware invoked through the continuation pipeline. */
 interface MiddlewareInterface
 {
     /**
