@@ -16,7 +16,7 @@
       "php Tools/style.php"
     ],
     "phpstan": "phpstan analyse --no-progress --memory-limit=512M",
-    "psalm": "psalm --no-cache --no-progress --threads=1",
+    "psalm": "psalm --no-cache --no-progress --threads=1 --show-info=true",
     "analyse": [
       "@phpstan",
       "@psalm"

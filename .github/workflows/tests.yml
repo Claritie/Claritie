@@ -42,3 +42,5 @@ jobs:
       - run: composer phpstan
       - run: composer psalm
         if: ${{ !cancelled() }}
+
+      - run: psalm --no-cache --no-progress --threads=1 --alter --issues=MissingParamType --dry-run
