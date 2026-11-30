@@ -3,16 +3,21 @@
 namespace App\Core;
 
 use Yosymfony\Toml\Toml;
+use InvalidArgumentException;
 
 class Config
 {
-    private static $config;
+    private static $config = [];
 
     public static function load($path)
     {
-        if (!self::$config) {
-            self::$config = Toml::parseFile($path);
+        if (!is_string($path) || !is_file($path) || !is_readable($path))
+        {
+            throw new InvalidArgumentException('Configuration file is not readable.');
         }
+
+        self::$config = Toml::parseFile($path);
+
         return self::$config;
     }
 

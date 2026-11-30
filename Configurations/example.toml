@@ -1,0 +1,4 @@
+name = "Claritie"
+
+[application]
+production = false
