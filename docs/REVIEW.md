@@ -31,3 +31,9 @@ Baseline: `9a55b324b859fbf651e54737a854165c5beb2297` (main).
 ## Design decisions
 
 Preserve `App\` namespaces, PascalCase directories, existing interfaces, the `Packages/` Composer vendor directory, and the original source's four-space indentation and brace conventions. Do not introduce a database, authentication system or unrelated architecture where the repository provides only extension points. `iHandle` fallback, deterministic longest-prefix routing, explicit config reload, strict middleware class checks, and the public document root are documented behavior decisions for unfinished areas, not pre-existing requirements.
+
+## CI compatibility follow-up
+
+- PHP 8.3 passed the complete suite on the first GitHub Actions run.
+- PHP 8.4/8.5 exposed the locked TOML parser's implicit-nullable deprecation. Configuration loading narrowly handles that specific upstream notice, restores the previous error handler and retains all other errors. Upgrade the TOML dependency when a compatible replacement is verified.
+- PHP 8.5 deprecated the legacy HTTP response-header variable. Integration tests now read headers directly from stream metadata on every supported version.

@@ -123,8 +123,17 @@ function withHttpServer(string $sandbox, callable $callback): void
         $request = function ($method, $path) use ($address)
         {
             $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 5]]);
-            $body = file_get_contents('http://' . $address . $path, false, $context);
-            $headers = function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : $http_response_header;
+            $stream = fopen('http://' . $address . $path, 'r', false, $context);
+
+            try
+            {
+                $body = stream_get_contents($stream);
+                $headers = stream_get_meta_data($stream)['wrapper_data'];
+            }
+            finally
+            {
+                fclose($stream);
+            }
 
             return [(int) explode(' ', $headers[0])[1], $body, implode("\n", $headers)];
         };
