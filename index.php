@@ -3,6 +3,12 @@
 use App\Core\Bootstrap;
 use App\Core\Dispatcher;
 
+function claritieRequestString(mixed $value): string
+{
+
+    return is_string($value) ? $value : '';
+}
+
 ini_set('display_errors', '0');
 
 $bufferLevel = ob_get_level();
@@ -28,10 +34,8 @@ try
 
     Bootstrap::init();
 
-    $rawUri = $_SERVER['REQUEST_URI'] ?? '';
-    $method = $_SERVER['REQUEST_METHOD'] ?? '';
-    $requestUri = is_string($rawUri) ? explode('?', $rawUri, 2)[0] : '';
-    $method = is_string($method) ? $method : '';
+    $requestUri = explode('?', claritieRequestString($_SERVER['REQUEST_URI'] ?? ''), 2)[0];
+    $method     = claritieRequestString($_SERVER['REQUEST_METHOD'] ?? '');
 
     Dispatcher::handle($method, $requestUri);
 
@@ -58,7 +62,7 @@ catch (Throwable $exception)
         header('Content-Type: text/plain; charset=UTF-8');
     }
 
-    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    $method = claritieRequestString($_SERVER['REQUEST_METHOD'] ?? '');
 
-    if (!is_string($method) || strtoupper($method) !== 'HEAD') echo 'Internal server error.';
+    if (strtoupper($method) !== 'HEAD') echo 'Internal server error.';
 }

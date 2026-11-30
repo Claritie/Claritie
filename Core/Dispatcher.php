@@ -89,7 +89,13 @@ class Dispatcher
     /** @return list<string>|null */
     private static function parseRoute(mixed $uri): ?array
     {
-        if (!is_string($uri) || !str_starts_with($uri, '/') || str_starts_with($uri, '//'))
+        if (!is_string($uri))
+        {
+
+            return null;
+        }
+
+        if (!str_starts_with($uri, '/') || str_starts_with($uri, '//'))
         {
 
             return null;

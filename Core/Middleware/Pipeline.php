@@ -10,14 +10,14 @@ class Pipeline
     use PreMiddleware, PostMiddleware;
 
     /**
-     * @param array<string, mixed> $request
-     * @param callable(array<string, mixed>): mixed $handler
+     * @param array<array-key, mixed> $request
+     * @param callable(array<array-key, mixed>): mixed $handler
      */
     public function process(array $request, callable $handler): mixed
     {
         $postMiddleware = $this->postMiddleware();
 
-        /** @param array<string, mixed> $request */
+        /** @param array<array-key, mixed> $request */
         $dispatch = function (array $request) use ($handler, $postMiddleware): mixed
         {
             /** @var mixed $response */
@@ -31,8 +31,8 @@ class Pipeline
 
     /**
      * @param list<string> $middlewareList
-     * @param array<string, mixed> $request
-     * @param callable(array<string, mixed>): mixed $handler
+     * @param array<array-key, mixed> $request
+     * @param callable(array<array-key, mixed>): mixed $handler
      */
     private function run(array $middlewareList, array $request, callable $handler): mixed
     {
@@ -40,7 +40,7 @@ class Pipeline
 
         foreach (array_reverse($middlewareList) as $class)
         {
-            /** @param array<string, mixed> $request */
+            /** @param array<array-key, mixed> $request */
             $next = function (array $request) use ($class, $next): mixed
             {
                 if (!is_subclass_of($class, MiddlewareInterface::class))
