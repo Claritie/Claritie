@@ -7,11 +7,12 @@ use App\Core\Middleware\Pipeline;
 use ReflectionClass;
 use ReflectionMethod;
 
+/** @api */
 class Dispatcher
 {
-    private const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+    private const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
-    public static function handle($method, $uri)
+    public static function handle(mixed $method, mixed $uri): mixed
     {
         http_response_code(200);
 
@@ -39,12 +40,12 @@ class Dispatcher
             return self::error(500, 'Internal server error.');
         }
 
-        $method        = strtoupper((string) $method);
+        $method        = is_string($method) ? strtoupper($method) : '';
         $handlerMethod = self::findMethod($fqcn, $method);
 
         if ($handlerMethod === null)
         {
-            $allowed = array_filter(self::METHODS, fn ($verb) => self::findMethod($fqcn, $verb) !== null);
+            $allowed = array_filter(self::METHODS, fn (string $verb): bool => self::findMethod($fqcn, $verb) !== null);
 
             if (!headers_sent()) header('Allow: '.implode(', ', $allowed));
 
@@ -59,9 +60,16 @@ class Dispatcher
 
         $pipeline = new Pipeline();
 
-        return $pipeline->process($request, function ($request) use ($fqcn, $handlerMethod)
+        return $pipeline->process($request, function (array $request) use ($fqcn, $handlerMethod): mixed
         {
-            $parameters = $request['parameters'];
+            $parameters = $request['parameters'] ?? null;
+
+            if (!is_array($parameters))
+            {
+
+                return self::error(400, 'Invalid route parameters.');
+            }
+
             $reflection = new ReflectionMethod($fqcn, $handlerMethod);
             $count      = count($parameters);
 
@@ -72,13 +80,14 @@ class Dispatcher
                 return self::error(400, 'Invalid route parameters.');
             }
 
-            $instance = new $fqcn();
+            $instance = (new ReflectionClass($fqcn))->newInstance();
 
-            return $instance->$handlerMethod(...array_values($parameters));
+            return $reflection->invokeArgs($instance, array_values($parameters));
         });
     }
 
-    private static function parseRoute($uri): ?array
+    /** @return list<string>|null */
+    private static function parseRoute(mixed $uri): ?array
     {
         if (!is_string($uri) || !str_starts_with($uri, '/') || str_starts_with($uri, '//'))
         {
@@ -116,15 +125,23 @@ class Dispatcher
         return $parts;
     }
 
+    /**
+     * @param list<string> $parts
+     * @return array{string, list<string>}|null
+     */
     private static function findEvent(array $parts): ?array
     {
         for ($length = count($parts); $length >= 2; $length--)
         {
             $route = array_slice($parts, 0, $length);
 
-            if (array_filter($route, fn ($part) => !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $part))) continue;
+            if (array_filter($route, fn (string $part): bool => !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $part))) continue;
 
-            $eventClassName = ucfirst(array_pop($route));
+            $last = array_pop($route);
+
+            if ($last === null) continue;
+
+            $eventClassName = ucfirst($last);
             $eventPath      = 'Events/'.implode('/', $route);
             $fullPath       = __DIR__."/../$eventPath/$eventClassName.php";
 
@@ -140,6 +157,7 @@ class Dispatcher
         return null;
     }
 
+    /** @param class-string $class */
     private static function findMethod(string $class, string $method): ?string
     {
         if (!in_array($method, self::METHODS, true))
@@ -169,6 +187,7 @@ class Dispatcher
         return null;
     }
 
+    /** @param class-string $class */
     private static function isEventMethod(string $class, string $method): bool
     {
         if (!method_exists($class, $method))
@@ -182,7 +201,7 @@ class Dispatcher
         return $reflection->isPublic() && !$reflection->isStatic();
     }
 
-    private static function error(int $code, string $message)
+    private static function error(int $code, string $message): null
     {
         http_response_code($code);
 

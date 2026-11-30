@@ -6,6 +6,7 @@ trait PostMiddleware
 {
     use AbstractMiddleware;
 
+    /** @return list<string> */
     public function postMiddleware(): array
     {
 

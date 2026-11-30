@@ -5,11 +5,14 @@ namespace App\Core;
 use Yosymfony\Toml\Toml;
 use InvalidArgumentException;
 
+/** @api */
 class Config
 {
-    private static $config = [];
+    /** @var array<array-key, mixed> */
+    private static array $config = [];
 
-    public static function load($path)
+    /** @return array<array-key, mixed> */
+    public static function load(mixed $path): array
     {
         if (!is_string($path) || !is_file($path) || !is_readable($path))
         {
@@ -19,8 +22,10 @@ class Config
 
         // The locked TOML parser predates PHP 8.4's explicit nullable type requirement.
         // Ignore only that upstream compatibility notice, not parsing errors.
-        $previousHandler = null;
-        $previousHandler = set_error_handler(function ($severity, $message, $file, $line) use (&$previousHandler)
+        $previousHandler = set_error_handler(static fn (): bool => false);
+        restore_error_handler();
+
+        set_error_handler(function (int $severity, string $message, string $file, int $line) use ($previousHandler): bool
         {
             if ($severity === E_DEPRECATED &&
                 str_ends_with(str_replace('\\', '/', $file), '/yosymfony/toml/src/Parser.php') &&
@@ -31,12 +36,12 @@ class Config
                 return true;
             }
 
-            return $previousHandler ? $previousHandler($severity, $message, $file, $line) : false;
+            return $previousHandler !== null && $previousHandler($severity, $message, $file, $line) !== false;
         });
 
         try
         {
-            self::$config = Toml::parseFile($path);
+            self::$config = self::validateConfig(Toml::parseFile($path));
         }
         finally
         {
@@ -46,7 +51,19 @@ class Config
         return self::$config;
     }
 
-    public static function get($key, $default = null)
+    /** @return array<array-key, mixed> */
+    private static function validateConfig(mixed $config): array
+    {
+        if (!is_array($config))
+        {
+
+            throw new \RuntimeException('Configuration must contain a TOML table.');
+        }
+
+        return $config;
+    }
+
+    public static function get(string|int $key, mixed $default = null): mixed
     {
 
         return self::$config[$key] ?? $default;

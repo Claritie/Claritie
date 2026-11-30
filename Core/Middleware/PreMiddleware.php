@@ -6,6 +6,7 @@ trait PreMiddleware
 {
     use AbstractMiddleware;
 
+    /** @return list<string> */
     public function preMiddleware(): array
     {
 

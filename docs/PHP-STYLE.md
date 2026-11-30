@@ -65,6 +65,8 @@ Even a method containing only a return must start its body with an empty line be
 - One named class/interface/trait per matching file. Entry points, tools and test scripts can contain top-level functions; deliberately malformed test fixtures are exceptions.
 - Use `#[\\Override]` on implementations of interface methods and overrides of inherited methods (PHP 8.3+); do not add it to unrelated methods.
 - Explicit visibility for class members; prefer private implementation details. Use static methods only for class-level services or stateless helpers where consistent with the existing architecture.
+- Use `@api` for intentionally extensible public framework classes; make non-extension implementations final. PHP 8.3 class constants use native types.
+- Middleware accepts `array<string, mixed>` and a callable continuation, and may return any value. Validate dynamic route input before invoking reflected event methods.
 - Use native parameter and return types when the contract is known; use nullable types, `void`, variadics and `mixed` explicitly when appropriate. Keep legacy public contracts compatible, validate untrusted mixed input before use, and describe array shapes, lists, class strings and callable signatures in PHPDoc where useful.
 - Preserve the existing coercive typing policy; do not add `declare(strict_types=1)` to existing files without reviewing behavior across call sites.
 - Call private static helpers through `self::`, not `static::`; use late static binding only for intentional extension contracts.

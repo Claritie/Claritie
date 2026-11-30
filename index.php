@@ -28,8 +28,10 @@ try
 
     Bootstrap::init();
 
-    $requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '', 2)[0];
-    $method     = $_SERVER['REQUEST_METHOD'] ?? '';
+    $rawUri = $_SERVER['REQUEST_URI'] ?? '';
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    $requestUri = is_string($rawUri) ? explode('?', $rawUri, 2)[0] : '';
+    $method = is_string($method) ? $method : '';
 
     Dispatcher::handle($method, $requestUri);
 
@@ -56,5 +58,7 @@ catch (Throwable $exception)
         header('Content-Type: text/plain; charset=UTF-8');
     }
 
-    if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') echo 'Internal server error.';
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+
+    if (!is_string($method) || strtoupper($method) !== 'HEAD') echo 'Internal server error.';
 }

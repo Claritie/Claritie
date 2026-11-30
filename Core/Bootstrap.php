@@ -5,12 +5,14 @@ namespace App\Core;
 use Twig\Loader\FilesystemLoader;
 use Twig\Environment;
 
+/** @api */
 class Bootstrap
 {
     public static Environment $twig;
-    private const VIEW_DIRECTORY = '/../Views';
+    private const string VIEW_DIRECTORY = '/../Views';
 
-    public static function init(array $options = [])
+    /** @param array<string, mixed> $options */
+    public static function init(array $options = []): void
     {
         $twigLoader = new FilesystemLoader(__DIR__.self::VIEW_DIRECTORY);
         $twigOptionSet = $options + [

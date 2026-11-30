@@ -5,7 +5,7 @@ namespace App\Events\Example;
 use App\Core\Bootstrap;
 use App\Core\EventInterface\iGet;
 
-class Index implements iGet
+final class Index implements iGet
 {
     #[\Override]
     public function get(): void

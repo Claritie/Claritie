@@ -4,5 +4,9 @@ namespace App\Core\Middleware;
 
 interface MiddlewareInterface
 {
-    public function handle($request, $next);
+    /**
+     * @param array<string, mixed> $request
+     * @param callable(array<string, mixed>): mixed $next
+     */
+    public function handle(array $request, callable $next): mixed;
 }

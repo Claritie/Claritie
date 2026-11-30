@@ -4,6 +4,10 @@ namespace App\Core\Middleware;
 
 trait AbstractMiddleware
 {
+    /**
+     * @param list<string> $middlewareList
+     * @return list<string>
+     */
     private function scanDirectory(string $directory, string $namespace, array $middlewareList = []): array
     {
         $directoryToScan = __DIR__.'/../..'.$directory;
