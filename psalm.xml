@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<psalm
+    xmlns="https://getpsalm.org/schema/config"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://getpsalm.org/schema/config https://getpsalm.org/schema/config.xsd"
+    errorLevel="8"
+    phpVersion="8.3"
+    findUnusedCode="false"
+    resolveFromConfigFile="true"
+>
+    <projectFiles>
+        <directory name="Core" />
+        <directory name="Events" />
+        <directory name="Middleware" />
+        <directory name="Models" />
+        <directory name="UseCases" />
+        <directory name="Configurations" />
+        <directory name="Views" />
+        <directory name="public" />
+        <file name="index.php" />
+        <ignoreFiles>
+            <directory name="Packages" />
+        </ignoreFiles>
+    </projectFiles>
+</psalm>

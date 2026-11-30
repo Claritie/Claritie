@@ -10,7 +10,17 @@
     }
   },
   "scripts": {
-    "test": "php Tests/run.php"
+    "test": "php Tests/run.php",
+    "style": [
+      "php Tools/style.php --self-test",
+      "php Tools/style.php"
+    ],
+    "phpstan": "phpstan analyse --no-progress --memory-limit=512M",
+    "psalm": "psalm --no-cache --no-progress --threads=1",
+    "analyse": [
+      "@phpstan",
+      "@psalm"
+    ]
   },
   "config": {
     "vendor-dir": "Packages"

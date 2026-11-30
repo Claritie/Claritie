@@ -69,3 +69,7 @@ composer test
 ```
 
 The suite uses a dependency-free PHP test runner with temporary isolated fixtures, plus actual Twig/TOML and loopback HTTP integration checks when Composer dependencies are present. It exits nonzero on any failure. A limited offline run is available with `php Tests/run.php --core-only`; that mode explicitly skips dependency-enabled tests. GitHub Actions runs lint and the full suite on PHP 8.3, 8.4 and 8.5.
+
+## PHP coding conventions and static analysis
+
+See [PHP style conventions](docs/PHP-STYLE.md). Run `composer style` and `composer test` before submitting changes; run `composer analyse` with PHPStan 2.x and Psalm 6.x on PATH. CI runs all checks.
