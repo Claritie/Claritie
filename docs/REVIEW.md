@@ -1,5 +1,7 @@
 # Framework completion review
 
+This is a historical review of the original completion patch. Later CI successfully executed the full suite on PHP 8.3, 8.4 and 8.5, and strict analysis was enabled. For current behavior and verification commands, see the [documentation index](README.md) and [testing guide](TESTING.md).
+
 Baseline: `9a55b324b859fbf651e54737a854165c5beb2297` (main).
 
 ## Findings and changes

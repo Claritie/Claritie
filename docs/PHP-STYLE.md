@@ -25,7 +25,7 @@ These conventions apply to first-party PHP code, including framework code, appli
 | Strings | Prefer single quotes for literal strings; double quotes for interpolation and escape sequences; don't concatenate unnecessarily |
 | Line length | Prefer readable lines (roughly 120 characters); break long conditions/arrays/arguments logically without changing semantics |
 | Closures | `function ($arg) use ($capture)` with Allman braces; `fn ($arg) => expression` for concise expressions; no explicit return in arrow functions |
-| Comments | Explain why, invariants, compatibility and security concerns; use `// @TODO` for specific outstanding work, not commented-out code |
+| Comments | Document every method, condition, loop, variable assignment, return and throw with its purpose; explain invariants, compatibility and security concerns; use `// @TODO` for specific outstanding work |
 
 ### Example
 
@@ -94,3 +94,7 @@ The token-based style checker enforces the two explicit return/throw and concate
 PHPStan uses its maximum level (`max`, level 10 in PHPStan 2.x) and Psalm uses its strictest error level (`1`). Both analyze first-party production PHP without a baseline. Tests and deliberately malformed fixtures are syntax-checked, style-checked and executed separately. Static analysis failures block CI; fix the underlying contracts rather than suppressing findings.
 
 Install PHPStan 2.x and Psalm 6.x as standalone tools available on PATH (CI provisions both through setup-php). Run Composer install for project dependencies before analysis. This avoids changing the existing application lockfile merely to add development tools.
+
+## Source documentation requirements
+
+Explain why each method or callback exists, what each condition protects, why variables are initialized or changed, and why each explicit return or throw is necessary. A comment before a compound condition should explain its complete intent; a comment before a loop should explain its traversal and iteration state. Preserve the empty line immediately before each explicit return or throw by putting the explanatory comment above that blank line. Keep existing PHPDoc type contracts intact. Apply this policy to first-party framework, application, tooling and test code. Comments are reviewed for accuracy; the existing style checker validates whitespace and operators, not semantic comment completeness.
