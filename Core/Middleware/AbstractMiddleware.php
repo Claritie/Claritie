@@ -24,7 +24,7 @@ trait AbstractMiddleware
 
         foreach ($scanDirectoryList as $file)
         {
-            if (static::isDotNotationFile($file)) continue;
+            if (self::isDotNotationFile($file)) continue;
 
             $path = $directoryToScan.'/'.$file;
 
@@ -34,7 +34,7 @@ trait AbstractMiddleware
             {
                 $middlewareList = $this->scanDirectory($directory.'/'.$file, $namespace.$file.'\\', $middlewareList);
             }
-            elseif (is_file($path) && static::isPhpFile($file))
+            elseif (is_file($path) && self::isPhpFile($file))
             {
                 $middlewareList[] = $namespace.substr($file, 0, -4);
             }

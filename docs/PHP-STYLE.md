@@ -66,6 +66,7 @@ Even a method containing only a return must start its body with an empty line be
 - Explicit visibility for class members; prefer private implementation details. Use static methods only for class-level services or stateless helpers where consistent with the existing architecture.
 - Use native parameter and return types when the contract is known; use nullable types, `void`, variadics and `mixed` explicitly when appropriate. Keep legacy public contracts compatible, validate untrusted mixed input before use, and describe array shapes, lists, class strings and callable signatures in PHPDoc where useful.
 - Preserve the existing coercive typing policy; do not add `declare(strict_types=1)` to existing files without reviewing behavior across call sites.
+- Call private static helpers through `self::`, not `static::`; use late static binding only for intentional extension contracts.
 - Prefer strict comparisons, strict membership checks, explicit null handling and early exits. Do not silently swallow exceptions or expose private error details.
 - Use constructor/property types where suitable; constants, properties, trait use and methods should remain easy to find. Do not add a framework-wide member ordering rewrite merely for aesthetics.
 
