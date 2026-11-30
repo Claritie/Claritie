@@ -4,31 +4,44 @@ namespace App\Core\Middleware;
 
 use RuntimeException;
 
+/** @api */
 class Pipeline
 {
     use PreMiddleware, PostMiddleware;
 
-    public function process(array $request, callable $handler)
+    /**
+     * @param array<array-key, mixed> $request
+     * @param callable(array<array-key, mixed>): mixed $handler
+     */
+    public function process(array $request, callable $handler): mixed
     {
         $postMiddleware = $this->postMiddleware();
 
-        $dispatch = function ($request) use ($handler, $postMiddleware)
+        /** @param array<array-key, mixed> $request */
+        $dispatch = function (array $request) use ($handler, $postMiddleware): mixed
         {
+            /** @var mixed $response */
             $response = $handler($request);
 
-            return $this->run($postMiddleware, $request, fn ($request) => $response);
+            return $this->run($postMiddleware, $request, fn (array $request): mixed => $response);
         };
 
         return $this->run($this->preMiddleware(), $request, $dispatch);
     }
 
-    private function run(array $middlewareList, array $request, callable $handler)
+    /**
+     * @param list<string> $middlewareList
+     * @param array<array-key, mixed> $request
+     * @param callable(array<array-key, mixed>): mixed $handler
+     */
+    private function run(array $middlewareList, array $request, callable $handler): mixed
     {
         $next = $handler;
 
         foreach (array_reverse($middlewareList) as $class)
         {
-            $next = function ($request) use ($class, $next)
+            /** @param array<array-key, mixed> $request */
+            $next = function (array $request) use ($class, $next): mixed
             {
                 if (!is_subclass_of($class, MiddlewareInterface::class))
                 {

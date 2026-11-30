@@ -65,6 +65,8 @@ Even a method containing only a return must start its body with an empty line be
 - One named class/interface/trait per matching file. Entry points, tools and test scripts can contain top-level functions; deliberately malformed test fixtures are exceptions.
 - Use `#[\\Override]` on implementations of interface methods and overrides of inherited methods (PHP 8.3+); do not add it to unrelated methods.
 - Explicit visibility for class members; prefer private implementation details. Use static methods only for class-level services or stateless helpers where consistent with the existing architecture.
+- Use `@api` for intentionally extensible public framework classes; make non-extension implementations final. PHP 8.3 class constants use native types.
+- Middleware accepts `array<array-key, mixed>` and a callable continuation, and may return any value. Validate dynamic route input before invoking reflected event methods.
 - Use native parameter and return types when the contract is known; use nullable types, `void`, variadics and `mixed` explicitly when appropriate. Keep legacy public contracts compatible, validate untrusted mixed input before use, and describe array shapes, lists, class strings and callable signatures in PHPDoc where useful.
 - Preserve the existing coercive typing policy; do not add `declare(strict_types=1)` to existing files without reviewing behavior across call sites.
 - Call private static helpers through `self::`, not `static::`; use late static binding only for intentional extension contracts.
@@ -89,6 +91,6 @@ composer analyse
 
 The token-based style checker enforces the two explicit return/throw and concatenation rules, plus basic source whitespace. It checks PHP tokens, not text inside strings or comments. The remaining formatting/naming/architecture conventions require review; PHPStan and Psalm are semantic analyzers, not formatters.
 
-PHPStan starts at level 3 and Psalm at error level 8 with no baseline. These are initial enforceable gates, not a claim of maximum strictness. Both analyze first-party production PHP; tests, including deliberately invalid fixtures, are syntax-checked, style-checked and executed separately. Raise analyzer strictness incrementally as contracts are annotated and verified.
+PHPStan uses its maximum level (`max`, level 10 in PHPStan 2.x) and Psalm uses its strictest error level (`1`). Both analyze first-party production PHP without a baseline. Tests and deliberately malformed fixtures are syntax-checked, style-checked and executed separately. Static analysis failures block CI; fix the underlying contracts rather than suppressing findings.
 
 Install PHPStan 2.x and Psalm 6.x as standalone tools available on PATH (CI provisions both through setup-php). Run Composer install for project dependencies before analysis. This avoids changing the existing application lockfile merely to add development tools.
