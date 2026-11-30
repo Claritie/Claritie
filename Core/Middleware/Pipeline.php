@@ -32,6 +32,7 @@ class Pipeline
             {
                 if (!is_subclass_of($class, MiddlewareInterface::class))
                 {
+
                     throw new RuntimeException('Invalid middleware class.');
                 }
 

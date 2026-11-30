@@ -99,9 +99,13 @@ function withHttpServer(string $sandbox, callable $callback): void
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
     $address = stream_socket_get_name($socket, false);
     fclose($socket);
-    $log = $sandbox . '/server.log';
-    $process = proc_open([PHP_BINARY, '-S', $address, '-t', $sandbox . '/public', $sandbox . '/public/index.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $sandbox);
-    if (!is_resource($process)) throw new RuntimeException('Unable to start test HTTP server.');
+    $log = $sandbox.'/server.log';
+    $process = proc_open([PHP_BINARY, '-S', $address, '-t', $sandbox.'/public', $sandbox.'/public/index.php'], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $sandbox);
+    if (!is_resource($process))
+    {
+
+        throw new RuntimeException('Unable to start test HTTP server.');
+    }
     fclose($pipes[0]);
 
     try
@@ -109,7 +113,7 @@ function withHttpServer(string $sandbox, callable $callback): void
         $ready = false;
         for ($attempt = 0; $attempt < 50; $attempt++)
         {
-            $connection = @stream_socket_client('tcp://' . $address, $errno, $error, 0.1);
+            $connection = @stream_socket_client('tcp://'.$address, $errno, $error, 0.1);
             if ($connection !== false)
             {
                 fclose($connection);
@@ -123,7 +127,7 @@ function withHttpServer(string $sandbox, callable $callback): void
         $request = function ($method, $path) use ($address)
         {
             $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 5]]);
-            $stream = fopen('http://' . $address . $path, 'r', false, $context);
+            $stream = fopen('http://'.$address.$path, 'r', false, $context);
 
             try
             {
@@ -149,9 +153,9 @@ function withHttpServer(string $sandbox, callable $callback): void
 
 test('HTTP front controller sanitizes missing dependency failures', function () use ($sandbox)
 {
-    $autoload = $sandbox . '/Packages/autoload.php';
+    $autoload = $sandbox.'/Packages/autoload.php';
     $exists = is_file($autoload);
-    if ($exists) rename($autoload, $autoload . '.disabled');
+    if ($exists) rename($autoload, $autoload.'.disabled');
 
     try
     {
@@ -163,7 +167,7 @@ test('HTTP front controller sanitizes missing dependency failures', function () 
     }
     finally
     {
-        if ($exists) rename($autoload . '.disabled', $autoload);
+        if ($exists) rename($autoload.'.disabled', $autoload);
     }
 });
 

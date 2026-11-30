@@ -1,0 +1,13 @@
+parameters:
+    level: 3
+    phpVersion: 80300
+    paths:
+        - Core
+        - Events
+        - Middleware
+        - Models
+        - UseCases
+        - Configurations
+        - Views
+        - public
+        - index.php

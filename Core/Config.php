@@ -13,11 +13,13 @@ class Config
     {
         if (!is_string($path) || !is_file($path) || !is_readable($path))
         {
+
             throw new InvalidArgumentException('Configuration file is not readable.');
         }
 
         // The locked TOML parser predates PHP 8.4's explicit nullable type requirement.
         // Ignore only that upstream compatibility notice, not parsing errors.
+        $previousHandler = null;
         $previousHandler = set_error_handler(function ($severity, $message, $file, $line) use (&$previousHandler)
         {
             if ($severity === E_DEPRECATED &&
@@ -25,6 +27,7 @@ class Config
                 str_starts_with($message, 'Yosymfony\\Toml\\Parser::') &&
                 str_contains($message, 'Implicitly marking parameter'))
             {
+
                 return true;
             }
 
@@ -45,6 +48,7 @@ class Config
 
     public static function get($key, $default = null)
     {
+
         return self::$config[$key] ?? $default;
     }
 }

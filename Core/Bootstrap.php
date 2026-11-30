@@ -12,7 +12,7 @@ class Bootstrap
 
     public static function init(array $options = [])
     {
-        $twigLoader = new FilesystemLoader(__DIR__ . self::VIEW_DIRECTORY);
+        $twigLoader = new FilesystemLoader(__DIR__.self::VIEW_DIRECTORY);
         $twigOptionSet = $options + [
             'cache' => false,
             'autoescape' => 'html',

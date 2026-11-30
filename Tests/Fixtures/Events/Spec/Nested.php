@@ -6,6 +6,6 @@ class Nested
 {
     public function get(mixed ...$parameters): void
     {
-        echo 'parent:' . implode('|', $parameters);
+        echo 'parent:'.implode('|', $parameters);
     }
 }

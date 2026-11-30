@@ -6,6 +6,7 @@ use App\Core\Middleware\MiddlewareInterface;
 
 class ZFirst implements MiddlewareInterface
 {
+    #[\Override]
     public function handle($request, $next)
     {
         $GLOBALS['claritieTrace'][] = 'pre first';

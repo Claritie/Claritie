@@ -23,6 +23,22 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer install --no-interaction --prefer-dist
-      - run: find Core Events Middleware Tests public -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: find Core Configurations Events Middleware Models UseCases Views Tests Tools public -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php -l index.php
+      - run: composer style
       - run: composer test
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, ctype, iconv, dom, simplexml, tokenizer
+          tools: composer:v2, phpstan:2, psalm:6
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer phpstan
+      - run: composer psalm
+        if: ${{ !cancelled() }}

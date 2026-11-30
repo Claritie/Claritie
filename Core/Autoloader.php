@@ -3,17 +3,26 @@
 spl_autoload_register(function ($class)
 {
     $prefix = 'App\\';
-    $baseDir = __DIR__ . '/../';
+    $baseDir = __DIR__.'/../';
 
     $len = strlen($prefix);
-    if (strncmp($prefix, $class, $len) !== 0) return;
+    if (strncmp($prefix, $class, $len) !== 0)
+    {
+
+        return;
+    }
 
     $relativeClass = substr($class, $len);
-    if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*(?:\\\\[a-zA-Z_][a-zA-Z0-9_]*)*$/D', $relativeClass)) return;
+    if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*(?:\\\\[a-zA-Z_][a-zA-Z0-9_]*)*$/D', $relativeClass))
+    {
 
-    $file = $baseDir . str_replace('\\', '/', $relativeClass) . '.php';
+        return;
+    }
 
-    if (is_file($file)) {
+    $file = $baseDir.str_replace('\\', '/', $relativeClass).'.php';
+
+    if (is_file($file))
+    {
         require_once $file;
     }
 });

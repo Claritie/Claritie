@@ -8,6 +8,7 @@ trait PreMiddleware
 
     public function preMiddleware(): array
     {
+
         return $this->scanDirectory('/Middleware/PreProcessing', 'App\Middleware\PreProcessing\\');
     }
 }
