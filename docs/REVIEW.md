@@ -19,7 +19,9 @@ Baseline: `9a55b324b859fbf651e54737a854165c5beb2297` (main).
 | No tests/CI | Add isolated PHP tests, real dependency tests, HTTP integration tests, CI matrix. |
 | Composer lock metadata stale | Synchronize content hash and root PHP constraint without changing locked dependency versions. |
 
-## Verification
+## Original offline verification (historical)
+
+These notes record the initial local environment before GitHub CI became available. See the follow-up below for the subsequent verification.
 
 - PHP 8.4.24 offline: 20 tests passed, zero failures, including real loopback HTTP startup-failure checks.
 - PHP syntax lint: all PHP files in the patch and baseline source passed.
@@ -37,3 +39,9 @@ Preserve `App\` namespaces, PascalCase directories, existing interfaces, the `Pa
 - PHP 8.3 passed the complete suite on the first GitHub Actions run.
 - PHP 8.4/8.5 exposed the locked TOML parser's implicit-nullable deprecation. Configuration loading narrowly handles that specific upstream notice, restores the previous error handler and retains all other errors. Upgrade the TOML dependency when a compatible replacement is verified.
 - PHP 8.5 deprecated the legacy HTTP response-header variable. Integration tests now read headers directly from stream metadata on every supported version.
+
+## Subsequent verification and documentation
+
+The completion PR was merged after the full 23-case suite passed on PHP 8.3, 8.4 and 8.5. Later style and static-analysis work added five checker self-tests and enabled PHPStan max and Psalm level 1; both reported zero blocking errors. No measured code coverage or production qualification is implied.
+
+The documentation pass annotates all first-party PHP files, including test fixtures and tooling, and provides a navigable [technical reference](README.md). The PHP changes in that pass are comments and PHPDoc descriptions, not changes to executable statements. The documentation distinguishes current features from application responsibilities and historical review findings.

@@ -25,7 +25,7 @@ These conventions apply to first-party PHP code, including framework code, appli
 | Strings | Prefer single quotes for literal strings; double quotes for interpolation and escape sequences; don't concatenate unnecessarily |
 | Line length | Prefer readable lines (roughly 120 characters); break long conditions/arrays/arguments logically without changing semantics |
 | Closures | `function ($arg) use ($capture)` with Allman braces; `fn ($arg) => expression` for concise expressions; no explicit return in arrow functions |
-| Comments | Explain why, invariants, compatibility and security concerns; use `// @TODO` for specific outstanding work, not commented-out code |
+| Comments | Document every method, condition, variable initialization or mutation and explicit return/throw; explain why, not just syntax; use `// @TODO` for specific outstanding work |
 
 ### Example
 
@@ -38,18 +38,25 @@ use InvalidArgumentException;
 
 class Example
 {
-    private const PREFIX = 'event';
+    // Keep the event prefix consistent across generated names.
+    private const string PREFIX = 'event';
 
+    /** Build the namespaced event label after validating its name. */
     public function format(string $name): string
     {
+        // Reject empty names before constructing a label.
         if ($name === '')
         {
+            // Explain the invalid input to the caller.
 
             throw new InvalidArgumentException('Missing name.');
         }
 
+        // Reuse the configured prefix so all labels follow one convention.
         $prefix = self::PREFIX;
+        // Construct the complete label without whitespace around concatenation.
         $result = $prefix.':'.$name;
+        // Return the validated, fully qualified label.
 
         return $result;
     }
@@ -57,6 +64,15 @@ class Example
 ```
 
 Even a method containing only a return must start its body with an empty line before that statement. A closure passed as an argument uses a separate opening-brace line and closes with the appropriate punctuation, e.g. `});`.
+
+## Source documentation
+
+- Give every named method and function a PHPDoc description of its purpose and contract. Keep existing analyzer type annotations in the same PHPDoc block. Explain closures and arrow functions at their declaration or calling statement.
+- Explain every condition and loop, including guard clauses, conditional expressions and compound predicates. A single comment may explain a compound decision when it covers all branches.
+- Explain why each variable, property, constant, accumulator and loop binding is introduced or changed. For inline assignments, describe both the condition and the state change in the preceding comment.
+- Explain the purpose and meaning of each explicit return and throw, then leave exactly one empty line before the keyword. For example, place the explanatory comment above the required blank line, not between it and the statement.
+- Document important implicit outcomes of void methods, short circuits and callbacks. Do not edit string literals containing intentionally malformed example source just to annotate their contents.
+- Keep comments accurate as behavior changes. Review comments along with code and tests. Do not include secrets or claim guarantees that the code does not provide.
 
 ## Naming, declarations and typing
 
