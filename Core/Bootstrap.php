@@ -10,15 +10,14 @@ class Bootstrap
     public static Environment $twig;
     private const VIEW_DIRECTORY = '/../Views';
 
-    public static function init()
+    public static function init(array $options = [])
     {
-        require_once __DIR__ . '/Autoloader.php';
-
         $twigLoader = new FilesystemLoader(__DIR__ . self::VIEW_DIRECTORY);
-        $twigOptionSet = [
-            'cache' => '/path/to/compilation_cache',
+        $twigOptionSet = $options + [
+            'cache' => false,
+            'autoescape' => 'html',
         ];
 
-        self::$twig = new Environment($twigLoader);
+        self::$twig = new Environment($twigLoader, $twigOptionSet);
     }
 }

@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Events\Example;
+
+use App\Core\Bootstrap;
+use App\Core\EventInterface\iGet;
+
+class Index implements iGet
+{
+    public function get(): void
+    {
+        echo Bootstrap::$twig->render('example.html.twig', ['name' => 'Claritie']);
+    }
+}

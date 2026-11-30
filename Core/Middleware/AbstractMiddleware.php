@@ -6,14 +6,32 @@ trait AbstractMiddleware
 {
     private function scanDirectory(string $directory, string $namespace, array $middlewareList = []): array
     {
-        $directoryToScan   = getcwd().$directory;
+        $directoryToScan = __DIR__ . '/../..' . $directory;
+
+        if (!is_dir($directoryToScan)) return $middlewareList;
+
         $scanDirectoryList = scandir($directoryToScan, SCANDIR_SORT_DESCENDING);
+
+        if ($scanDirectoryList === false)
+        {
+            throw new \RuntimeException('Unable to scan middleware directory.');
+        }
 
         foreach ($scanDirectoryList as $file)
         {
-            if (!static::isDotNotationFile($file) && static::isPhpFile($file))
+            if (static::isDotNotationFile($file)) continue;
+
+            $path = $directoryToScan . '/' . $file;
+
+            if (is_link($path)) continue;
+
+            if (is_dir($path))
             {
-                $middlewareList[] = $namespace.substr($file, 0, -4);
+                $middlewareList = $this->scanDirectory($directory . '/' . $file, $namespace . $file . '\\', $middlewareList);
+            }
+            elseif (is_file($path) && static::isPhpFile($file))
+            {
+                $middlewareList[] = $namespace . substr($file, 0, -4);
             }
         }
 
@@ -27,6 +45,6 @@ trait AbstractMiddleware
 
     private static function isPhpFile(string $filename): bool
     {
-        return (substr(strtoupper($filename), -4) === '.PHP');
+        return (substr($filename, -4) === '.php');
     }
 }

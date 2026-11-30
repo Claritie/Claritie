@@ -9,6 +9,9 @@
       "App\\": "./"
     }
   },
+  "scripts": {
+    "test": "php Tests/run.php"
+  },
   "config": {
     "vendor-dir": "Packages"
   }
