@@ -89,6 +89,6 @@ composer analyse
 
 The token-based style checker enforces the two explicit return/throw and concatenation rules, plus basic source whitespace. It checks PHP tokens, not text inside strings or comments. The remaining formatting/naming/architecture conventions require review; PHPStan and Psalm are semantic analyzers, not formatters.
 
-PHPStan starts at level 3 and Psalm at error level 8 with no baseline. These are initial enforceable gates, not a claim of maximum strictness. Both analyze first-party production PHP; tests, including deliberately invalid fixtures, are syntax-checked, style-checked and executed separately. Raise analyzer strictness incrementally as contracts are annotated and verified.
+PHPStan uses its maximum level (`max`, level 10 in PHPStan 2.x) and Psalm uses its strictest error level (`1`). Both analyze first-party production PHP without a baseline. Tests and deliberately malformed fixtures are syntax-checked, style-checked and executed separately. Static analysis failures block CI; fix the underlying contracts rather than suppressing findings.
 
 Install PHPStan 2.x and Psalm 6.x as standalone tools available on PATH (CI provisions both through setup-php). Run Composer install for project dependencies before analysis. This avoids changing the existing application lockfile merely to add development tools.
